@@ -145,6 +145,18 @@ final class SolicitudDepositoEloquentModel extends Model
         return new FlujoIngresoDeposito($this);
     }
 
+    public function registrarEventoEntrega(string $decision, string $actorId, string $motivo): void
+    {
+        $historial = $this->historial_entregas ?? [];
+        $historial[] = [
+            'decision' => $decision,
+            'actor_id' => $actorId,
+            'fecha_utc' => now()->toIso8601String(),
+            'motivo' => $motivo,
+        ];
+        $this->forceFill(['historial_entregas' => $historial])->save();
+    }
+
     public function recepcionLote(): HasOne
     {
         return $this->hasOne(RecepcionLoteEloquentModel::class, 'solicitud_deposito_id');

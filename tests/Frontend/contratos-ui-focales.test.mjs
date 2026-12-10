@@ -32,6 +32,8 @@ test('los contratos de depósitos y Pasante seleccionan exclusivamente sus panta
         assert.ok(ui.definitions[id].checks.length>=4);
     }
     assert.deepEqual(impact.focalScope(['tests/Browser/contratos-ui-focales.mjs']),[]);
+    assert.deepEqual(impact.focalScope(['resources/views/components/catalogo-ayuda.blade.php']),
+        ['catalogo_alta','catalogo_importacion','depositos_contenido']);
 });
 
 test('alta y taxones seleccionan el inventario afectado y los consumidores del popup compartido', async () => {

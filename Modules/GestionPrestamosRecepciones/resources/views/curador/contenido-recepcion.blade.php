@@ -3,6 +3,14 @@
         <h1 class="text-2xl font-semibold">Contenido recibido · {{ $solicitud->numero }}</h1>
     </header>
     <a class="text-science-blue underline" href="{{ route('prestamos.curador.deposito.revisar', $solicitud->id) }}" wire:navigate>Consultar solicitud y matriz declarada</a>
+    @if($discrepancia)
+        <flux:callout variant="warning" heading="Discrepancia registrada" icon="exclamation-triangle" role="status" data-discrepancia-registrada>
+            <p class="whitespace-pre-wrap break-words">{{ $discrepancia['motivo'] }}</p>
+            @unless($solicitud->contenido_validado_en)
+                <p>El contenido está pendiente de validación.</p>
+            @endunless
+        </flux:callout>
+    @endif
     @if($solicitud->contenido_validado_en)
         <flux:callout variant="success" heading="Recibida y validada">Contenido cerrado. Curaduría ya puede continuar con el acta final.</flux:callout>
     @else
@@ -13,13 +21,25 @@
             </flux:radio.group>
 
             @if($conformidad === 'no')
-                <p role="status" class="text-sm text-text-secondary" data-conformidad-pendiente>
-                    La recepción queda pendiente. Puedes cambiar la respuesta después de revisar el contenido.
-                </p>
+                <flux:field>
+                    <flux:label>Observación de la discrepancia</flux:label>
+                    <div class="flex items-start gap-2">
+                        <div class="min-w-0 flex-1">
+                            <flux:textarea wire:model="observacion" rows="3" maxlength="3000" required />
+                        </div>
+                        <x-catalogo-ayuda campo="observacion-recepcion" :detalle="[
+                            'titulo' => 'Observación de la discrepancia',
+                            'descripcion' => 'Describe la diferencia entre el material recibido y lo declarado en la solicitud.',
+                            'ejemplo' => 'La solicitud declara tres lotes y se recibieron dos.',
+                            'regla' => 'La observación queda en el historial de la entrega.',
+                        ]" />
+                    </div>
+                    <flux:error name="observacion" />
+                </flux:field>
             @endif
 
-            <flux:button type="submit" variant="primary" :disabled="$conformidad === 'no'" wire:loading.attr="disabled">
-                Guardar registro validado
+            <flux:button type="submit" variant="primary" wire:loading.attr="disabled">
+                {{ $conformidad === 'no' ? 'Guardar discrepancia' : 'Guardar registro validado' }}
             </flux:button>
         </form>
     @endif

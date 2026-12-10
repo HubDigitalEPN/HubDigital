@@ -32,7 +32,7 @@ final class RecepcionQrDeposito
             if ($aprobar) {
                 app(IniciarRecepcionLoteHandler::class)(new IniciarRecepcionLoteInput($id, (string) $tecnico->id, desdeQr: true));
                 $solicitud->forceFill(['recepcion_qr_en' => now(), 'recepcion_qr_por' => $tecnico->id])->save();
-                $this->registrar($solicitud, $tecnico, 'recibida', trim($motivo));
+                $solicitud->registrarEventoEntrega('recibida', (string) $tecnico->id, trim($motivo));
             } else {
                 $motivo = trim($motivo);
                 if ($motivo === '' || mb_strlen($motivo) > 3000) {
@@ -42,7 +42,7 @@ final class RecepcionQrDeposito
                     'recepcion_qr_motivo' => $motivo,
                     'recepcion_qr_rechazada_en' => now(), 'recepcion_qr_por' => $tecnico->id,
                 ])->save();
-                $this->registrar($solicitud, $tecnico, 'no_recibida', $motivo);
+                $solicitud->registrarEventoEntrega('no_recibida', (string) $tecnico->id, $motivo);
                 User::find($solicitud->investigador_id)?->notify(new EstadoEntregaNotification($id, 'Entrega no recibida', $motivo));
             }
         });
@@ -57,16 +57,9 @@ final class RecepcionQrDeposito
         DB::transaction(function () use ($id, $curador, $motivo): void {
             $s = Solicitud::lockForUpdate()->findOrFail($id);
             abort_unless($s->estado === 'Aprobada Documentalmente' && $s->recepcion_qr_rechazada_en && ! $s->recepcionLote, 409);
-            $this->registrar($s, $curador, 'nuevo_intento_autorizado', trim($motivo));
+            $s->registrarEventoEntrega('nuevo_intento_autorizado', (string) $curador->id, trim($motivo));
             $s->forceFill(['recepcion_qr_rechazada_en' => null, 'recepcion_qr_por' => null, 'recepcion_qr_motivo' => null])->save();
             User::find($s->investigador_id)?->notify(new EstadoEntregaNotification($id, 'Nuevo intento de entrega autorizado', trim($motivo)));
         });
-    }
-
-    private function registrar(Solicitud $s, User $actor, string $decision, string $motivo): void
-    {
-        $historial = $s->historial_entregas ?? [];
-        $historial[] = ['decision' => $decision, 'actor_id' => (string) $actor->id, 'fecha_utc' => now()->toIso8601String(), 'motivo' => $motivo];
-        $s->forceFill(['historial_entregas' => $historial])->save();
     }
 }

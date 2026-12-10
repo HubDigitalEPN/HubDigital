@@ -53,6 +53,7 @@ final class CodigoQrDisponibleNotification extends Notification implements Shoul
         $pdf = app(DocumentoIngresoDeposito::class)->contenido($this->solicitudId);
 
         return (new MailMessage)
+            ->from((string) config('mail.from.address'), 'Laboratorio de Invertebrados')
             ->attachData($pdf, 'Ingreso-'.($this->numero ?? $this->solicitudId).'.pdf', ['mime' => 'application/pdf'])
             ->subject('Tu solicitud de '.mb_strtolower($this->tipoTramite).' fue aprobada')
             ->view('gestionprestamosrecepciones::mails.deposito-aprobado', [

@@ -182,6 +182,9 @@ test('el envío del correo real usa solo el transporte local de prueba y el PDF 
     $mensajes = app('mailer')->getSymfonyTransport()->messages();
     expect($mensajes)->toHaveCount(1);
     $mensaje = $mensajes->first()->getOriginalMessage();
+    expect($mensaje->getFrom())->toHaveCount(1)
+        ->and($mensaje->getFrom()[0]->getAddress())->toBe(config('mail.from.address'))
+        ->and($mensaje->getFrom()[0]->getName())->toBe('Laboratorio de Invertebrados');
     expect($mensaje->getAttachments())->toHaveCount(1)->and($mensaje->getAttachments()[0]->getBody())->toBe(app(DocumentoIngresoDeposito::class)->contenido($s->id));
     expect(DB::table('notifications')->where('notifiable_id', $s->investigador_id)->where('type', CodigoQrDisponibleNotification::class)->count())->toBe(1);
 });

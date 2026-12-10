@@ -189,15 +189,7 @@ test('el Técnico recibe por QR una sola vez y solo cierra cuando confirma la co
     Notification::assertNotSentTo($curador, LoteRecibidoParaActaNotification::class);
     $pantalla = Livewire::actingAs($tecnico)->test(ContenidoRecepcion::class, ['id' => $s->id]);
     $pantalla->call('finalizar')->assertHasErrors('conformidad');
-    $pantalla->set('conformidad', 'no')->call('finalizar')->assertHasNoErrors()->assertSee('La recepción queda pendiente.');
-    expect($s->refresh()->contenido_validado_en)->toBeNull()
-        ->and($s->recepcionLote->estado)->toBe('En Verificación')
-        ->and($s->recepcionLote->items_verificacion)->toBeEmpty();
-    Notification::assertNotSentTo($curador, LoteRecibidoParaActaNotification::class);
     $actaUrl = route('prestamos.curador.deposito.acta', $s->id);
-    $this->actingAs($curador)->get($actaUrl)->assertOk()->assertDontSee('Generar acta final');
-
-    Livewire::actingAs($tecnico);
     $pantalla->set('conformidad', 'si')->call('finalizar')->assertHasNoErrors()->assertSee('Recibida y validada');
     $pantalla->call('finalizar')->assertHasNoErrors();
     expect($s->refresh()->contenido_validado_por)->toBe($tecnico->id)->and($s->contenido_validado_en)->not->toBeNull();
@@ -208,16 +200,64 @@ test('el Técnico recibe por QR una sola vez y solo cierra cuando confirma la co
     Notification::assertSentToTimes($curador, LoteRecibidoParaActaNotification::class, 1);
     Notification::assertSentToTimes($creador, LoteRecibidoParaActaNotification::class, 1);
     $this->actingAs($curador)->get($actaUrl)->assertOk()->assertSee('Generar acta final');
-    $detalle = app(ConsultarDetalleRecepcionHandler::class)->handle(new ConsultarDetalleRecepcionInput($s->id));
-    $pdf = app(GeneradorActaRecepcionPort::class)->generar($detalle);
-    expect((new Parser)->parseContent($pdf)->getText())->toContain('Conformidad técnica:', 'Detalle declarado en la solicitud:')
-        ->not->toContain('Identificación constatada');
 
     expect($s->estadoPresentacion())->toBe('Recibida y validada');
     $this->actingAs($dueno)->get(route('prestamos.investigador.mis-depositos'))->assertOk()->assertSee('Recibida y validada');
     $this->get(route('dashboard'))->assertOk()->assertSee('Recibida y validada');
     $this->actingAs($tecnico)->get(route('prestamos.receptor.depositos', ['vista' => 'historial']))->assertOk()->assertSee('Recibida y validada');
     expect(DB::table('recepciones.contenido_recepcion')->where('solicitud_id', $s->id)->exists())->toBeFalse();
+
+    $detalle = app(ConsultarDetalleRecepcionHandler::class)->handle(new ConsultarDetalleRecepcionInput($s->id));
+    $pdf = app(GeneradorActaRecepcionPort::class)->generar($detalle);
+    expect((new Parser)->parseContent($pdf)->getText())->toContain('Conformidad técnica:', 'Detalle declarado en la solicitud:')
+        ->not->toContain('Identificación constatada');
+});
+
+test('el Técnico registra la discrepancia de contenido con observación y conserva su historial al validar', function (): void {
+    $dueno = User::factory()->depositante()->create();
+    $curador = User::factory()->curador()->create();
+    $tecnico = User::factory()->receptor()->create();
+    $s = solicitudIngresoQa($dueno);
+    app(RecepcionQrDeposito::class)->decidir($s->id, $s->codigo_qr, $tecnico, true);
+
+    $pantalla = Livewire::actingAs($tecnico)->test(ContenidoRecepcion::class, ['id' => $s->id]);
+    $pantalla->set('conformidad', 'no')->assertSee('Observación de la discrepancia')
+        ->set('observacion', '   ')->call('finalizar')->assertHasErrors(['observacion' => 'required'])
+        ->set('observacion', str_repeat('a', 3001))->call('finalizar')->assertHasErrors(['observacion' => 'max']);
+    expect($s->refresh()->historial_entregas)->toHaveCount(1);
+
+    $observacion = 'La cantidad de lotes recibidos difiere de la solicitud.';
+    $pantalla->set('observacion', '  '.$observacion.'  ')->call('finalizar')->assertHasNoErrors()
+        ->assertSee('Discrepancia registrada')->assertSee($observacion)
+        ->assertSee('El contenido está pendiente de validación.');
+    $historial = $s->refresh()->historial_entregas;
+    expect($historial)->toHaveCount(2)
+        ->and($historial[0]['decision'])->toBe('recibida')
+        ->and($historial[1])->toMatchArray([
+            'decision' => 'discrepancia_de_contenido',
+            'actor_id' => $tecnico->id,
+            'motivo' => $observacion,
+        ])
+        ->and($historial[1]['fecha_utc'])->not->toBeEmpty();
+
+    $pantalla = Livewire::actingAs($tecnico)->test(ContenidoRecepcion::class, ['id' => $s->id])->assertSee($observacion);
+    $pantalla->set('conformidad', 'no')->set('observacion', $observacion)->call('finalizar')->assertHasNoErrors();
+    expect($s->refresh()->contenido_validado_en)->toBeNull()
+        ->and($s->recepcion_qr_rechazada_en)->toBeNull()
+        ->and($s->historial_entregas)->toBe($historial)
+        ->and($s->recepcionLote->estado)->toBe('En Verificación')
+        ->and($s->recepcionLote->items_verificacion)->toBeEmpty();
+    Notification::assertNotSentTo($dueno, EstadoEntregaNotification::class);
+    Notification::assertNotSentTo($curador, LoteRecibidoParaActaNotification::class);
+    $actaUrl = route('prestamos.curador.deposito.acta', $s->id);
+    $this->actingAs($curador)->get($actaUrl)->assertOk()->assertDontSee('Generar acta final');
+
+    Livewire::actingAs($tecnico);
+    $pantalla->set('conformidad', 'si')->call('finalizar')->assertHasNoErrors()
+        ->assertSee('Recibida y validada')->assertSee($observacion);
+    expect($s->refresh()->contenido_validado_por)->toBe($tecnico->id)
+        ->and($s->contenido_validado_en)->not->toBeNull()
+        ->and($s->historial_entregas)->toBe($historial);
 });
 
 test('no recibir una entrega por QR exige motivo y solo el Curador autoriza otro intento con historial', function (): void {

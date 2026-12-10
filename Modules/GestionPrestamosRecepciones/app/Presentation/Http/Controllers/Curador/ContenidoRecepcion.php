@@ -6,6 +6,7 @@ namespace Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Cura
 
 use App\Support\AccesoMenu;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -17,9 +18,18 @@ use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\Solici
 #[Layout('layouts.app', params: ['title' => 'Registro del contenido recibido'])]
 final class ContenidoRecepcion extends Component
 {
+    private const DECISION_DISCREPANCIA = 'discrepancia_de_contenido';
+
     #[Locked] public string $id;
 
     public string $conformidad = '';
+
+    public string $observacion = '';
+
+    public function updatedConformidad(): void
+    {
+        $this->resetValidation(['conformidad', 'observacion']);
+    }
 
     public function boot(): void
     {
@@ -46,16 +56,20 @@ final class ContenidoRecepcion extends Component
 
     public function finalizar(AprobarRecepcionLoteHandler $aprobar): void
     {
-        $this->validate(
-            ['conformidad' => ['required', 'in:si,no']],
-            ['conformidad.required' => 'Selecciona Sí o No para indicar la conformidad del contenido.'],
+        $this->observacion = Str::trim($this->observacion);
+        $datos = $this->validate(
+            [
+                'conformidad' => ['required', 'in:si,no'],
+                'observacion' => ['exclude_unless:conformidad,no', 'required', 'string', 'max:3000'],
+            ],
+            [
+                'conformidad.required' => 'Selecciona Sí o No para indicar la conformidad del contenido.',
+                'observacion.required' => 'Escribe una observación para registrar la discrepancia.',
+                'observacion.max' => 'La observación puede tener hasta 3000 caracteres.',
+            ],
         );
 
-        if ($this->conformidad === 'no') {
-            return;
-        }
-
-        DB::transaction(function () use ($aprobar): void {
+        DB::transaction(function () use ($aprobar, $datos): void {
             $solicitud = $this->solicitud(true);
             if ($solicitud->contenido_validado_en) {
                 return;
@@ -64,17 +78,39 @@ final class ContenidoRecepcion extends Component
             abort_unless($solicitud->flujoIngreso()->puedeValidarContenido(), 409, 'El expediente no admite validar el contenido.');
 
             $receptorId = (string) auth()->id();
+            if ($datos['conformidad'] === 'no') {
+                $ultima = $this->ultimaDiscrepancia($solicitud);
+                if (($ultima['actor_id'] ?? null) !== $receptorId || ($ultima['motivo'] ?? null) !== $datos['observacion']) {
+                    $solicitud->registrarEventoEntrega(self::DECISION_DISCREPANCIA, $receptorId, $datos['observacion']);
+                }
+
+                return;
+            }
+
             $solicitud->forceFill(['contenido_validado_en' => now(), 'contenido_validado_por' => $receptorId])->save();
             $aprobar(new AprobarRecepcionLoteInput($this->id, $receptorId, [
                 ['item' => ItemVerificacionRecepcion::CONFORMIDAD_GLOBAL, 'resultado' => 'Sí'],
             ]));
         });
+
+        if ($datos['conformidad'] === 'no') {
+            $this->reset('conformidad', 'observacion');
+        }
+    }
+
+    private function ultimaDiscrepancia(Solicitud $solicitud): ?array
+    {
+        return collect($solicitud->historial_entregas)
+            ->last(fn (array $evento): bool => $evento['decision'] === self::DECISION_DISCREPANCIA);
     }
 
     public function render()
     {
+        $solicitud = $this->solicitud();
+
         return view('gestionprestamosrecepciones::curador.contenido-recepcion', [
-            'solicitud' => $this->solicitud(),
+            'solicitud' => $solicitud,
+            'discrepancia' => $this->ultimaDiscrepancia($solicitud),
             'filas' => DB::table('recepciones.contenido_recepcion')->where('solicitud_id', $this->id)->orderBy('created_at')->get(),
         ]);
     }

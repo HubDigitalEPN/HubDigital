@@ -25,7 +25,16 @@ Object.assign(definitions, {
     depositos_documento: {sources:['Modules/GestionPrestamosRecepciones/resources/views/investigador/documento-ingreso-listo.blade.php','Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/DocumentoIngreso.php'], checks:['ready','automatic','fallback','status','responsive']},
     depositos_firma: {sources:['Modules/GestionPrestamosRecepciones/resources/views/investigador/registro-solicitud-deposito/paso-solicitud.blade.php','resources/js/hubdigital-firmador.js'], checks:['left','label','signedPreview','frame','responsive']},
     depositos_ingreso: {sources:['Modules/GestionPrestamosRecepciones/resources/views/curador/validar-ingreso-qr.blade.php','Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/Curador/ValidarIngresoQr.php'], checks:['authentic','characteristics','reason','received','noDuplicate','responsive']},
-    depositos_contenido: {sources:['Modules/GestionPrestamosRecepciones/resources/views/curador/contenido-recepcion.blade.php','Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/Curador/ContenidoRecepcion.php'], checks:['tabulated','validated','closed','responsive']},
+    depositos_contenido: {
+        sources:[
+            'Modules/GestionPrestamosRecepciones/resources/views/curador/contenido-recepcion.blade.php',
+            'Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/Curador/ContenidoRecepcion.php',
+        ],
+        checks:[
+            'respuestaExplicita','sinCamposIndividuales','observacionObligatoria','ayuda','focoAyuda',
+            'pendiente','discrepanciaGuardada','validated','historialConservado','closed','responsive',
+        ],
+    },
     captura_dwc: {sources:['resources/views/livewire/captura-darwin-core.blade.php','app/Livewire/CapturaDarwinCore.php'], checks:['reserved','saved','labels','responsive']},
 });
 definitions.depositos_contenido.sources.push('Modules/GestionPrestamosRecepciones/app/Infrastructure/Persistence/Models/SolicitudDepositoEloquentModel.php','Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos/_card.blade.php','Modules/GestionPrestamosRecepciones/resources/views/curador/revisar-deposito.blade.php','Modules/GestionPrestamosRecepciones/resources/views/curador/bandeja-depositos.blade.php','Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','Modules/GestionPrestamosRecepciones/resources/views/components/deposito-status-badge.blade.php');
@@ -402,6 +411,7 @@ definitions.catalogo_importacion.checks.push('help','helpFocus','helpFits','help
 definitions.catalogo_importacion.sources.push('Modules/InventarioGestionColeccion/app/Presentation/Http/Controllers/SeguimientoFisico/GestionRegistrosTaxonomicos/ActualizarCatalogoIndex.php');
 owner['Modules/InventarioGestionColeccion/app/Presentation/Http/Controllers/SeguimientoFisico/GestionRegistrosTaxonomicos/ActualizarCatalogoIndex.php']=['catalogo_importacion'];
 for (const file of ['resources/views/components/catalogo-ayuda.blade.php','Modules/InventarioGestionColeccion/app/Presentation/Support/AyudasCapturaCatalogo.php','resources/js/hub-notifications.js']) owner[file]=['catalogo_alta','catalogo_importacion'];
+owner['resources/views/components/catalogo-ayuda.blade.php'].push('depositos_contenido');
 for (const file of ['resources/views/components/catalogo-campo.blade.php','resources/views/components/catalogo-errores.blade.php']) owner[file]=['catalogo_alta'];
 const specimenRowMenu='Modules/InventarioGestionColeccion/resources/views/admin/taxonomia/especimenes/boton-acciones-fila.blade.php';
 definitions.catalogo_alta.sources.push(specimenRowMenu,'resources/views/components/catalogo-campo.blade.php',
