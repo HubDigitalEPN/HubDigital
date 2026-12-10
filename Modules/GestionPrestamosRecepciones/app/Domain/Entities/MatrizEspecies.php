@@ -328,6 +328,17 @@ final class MatrizEspecies
         $this->recalcularEstadoMatriz();
     }
 
+    public function aceptarIdentificacionConSp(string $registroId): bool
+    {
+        if (! $this->obtenerRegistroOFallar($registroId)->aceptarIdentificacionConSp()) {
+            return false;
+        }
+
+        $this->recalcularEstadoMatriz();
+
+        return true;
+    }
+
     /**
      * Revierte una sugerencia de corrección tipográfica previamente aceptada.
      * Solo aplica a solicitudes de tipo Depósito.
@@ -563,6 +574,21 @@ final class MatrizEspecies
         $matriz->camposDwCPresentes = $camposDwCPresentes;
         $matriz->registros = $registros;
         $matriz->identificacionOriginalConservada = $identificacionOriginalConservada;
+
+        if ($tipoTramite === TipoTramite::Deposito) {
+            $retiroAdvertencia = false;
+            foreach ($registros as $registro) {
+                if ($registro->estado() === EstadoRegistroEspecimen::ValidacionManualPorCuraduria && $registro->aceptarIdentificacionConSp()) {
+                    $retiroAdvertencia = true;
+                }
+            }
+
+            if ($retiroAdvertencia && $estado === EstadoMatrizEspecies::CargadaConAlertas
+                && array_filter($registros, static fn (RegistroEspecimen $registro): bool =>
+                    $registro->estado() !== EstadoRegistroEspecimen::ValidadoTecnicamente || $registro->camposAnomalos() !== []) === []) {
+                $matriz->estado = EstadoMatrizEspecies::ValidadaTecnicamente;
+            }
+        }
 
         return $matriz;
     }

@@ -73,7 +73,8 @@ final class EsquemaMatriz
         if (trim($nombre) === '') {
             return false;
         }
-        if (preg_match('/(?:^|[\s_])(?:indet(?:erminado|erminada)?|spp?)\.?(?:$|\s)/iu', $nombre) === 1) {
+        if (self::identificacionConSp($nombre)
+            || preg_match('/(?:^|[\s_])indet(?:erminado|erminada)?\.?(?:$|\s)/iu', $nombre) === 1) {
             return true;
         }
 
@@ -87,5 +88,10 @@ final class EsquemaMatriz
                 static fn (string $campo): string => self::clave((string) ($registro[$campo] ?? '')),
                 ['genus', 'family', 'order', 'class', 'phylum', 'kingdom'],
             ), true);
+    }
+
+    public static function identificacionConSp(string $nombre): bool
+    {
+        return preg_match('/(?:^|[\s_])spp?\.?(?:$|\s)/iu', $nombre) === 1;
     }
 }

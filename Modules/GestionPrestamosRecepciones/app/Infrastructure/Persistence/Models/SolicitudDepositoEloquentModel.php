@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\TipoTramite;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\FlujoIngresoDeposito;
 
 /**
@@ -116,6 +118,21 @@ final class SolicitudDepositoEloquentModel extends Model
         'solicitud_firma_metadata' => 'array',
         'solicitud_documento_version' => 'integer',
     ];
+
+    public function grupoDeclaradoParaDeposito(): ?string
+    {
+        $atributos = $this->getAttributes();
+        $grupo = trim((string) ($atributos['solicitud_grupo'] ?? ''));
+
+        return ($atributos['tipo_tramite'] ?? null) === TipoTramite::Deposito->value && $grupo !== ''
+            ? $grupo
+            : null;
+    }
+
+    protected function grupoAnimal(): Attribute
+    {
+        return Attribute::get(fn (?string $valor): ?string => $this->grupoDeclaradoParaDeposito() ?? $valor);
+    }
 
     /** La etapa física se muestra sin alterar el estado documental ni el flujo del acta. */
     public function estadoPresentacion(): string

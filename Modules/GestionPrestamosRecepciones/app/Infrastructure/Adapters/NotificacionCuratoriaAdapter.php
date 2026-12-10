@@ -111,7 +111,11 @@ final class NotificacionCuratoriaAdapter implements NotificacionCuratoriaPort
 
         $deposito = SolicitudDepositoEloquentModel::find($solicitudId);
         if ($contexto === 'Nueva solicitud por revisar' && $deposito) {
-            User::find($deposito->investigador_id)?->notify(new \Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\SolicitudEnviadaNotification($solicitudId, $deposito->numero));
+            User::find($deposito->investigador_id)?->notify(new \Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\SolicitudEnviadaNotification(
+                $solicitudId,
+                $deposito->numero,
+                $deposito->tipo_tramite,
+            ));
         }
 
         $curadores = $this->equipoCuratorial()->get();

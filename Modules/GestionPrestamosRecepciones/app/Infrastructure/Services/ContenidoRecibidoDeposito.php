@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Modules\GestionPrestamosRecepciones\Infrastructure\Services;
 
 use Illuminate\Support\Facades\DB;
+use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\ItemVerificacionRecepcion;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\RecepcionLoteEloquentModel;
 use Modules\InventarioGestionColeccion\Infrastructure\SeguimientoFisico\Importers\FilaCatalogoMapper;
 
 /** Lectura del contenido cerrado por el Técnico. No modifica la matriz declarada. */
@@ -14,19 +16,35 @@ final class ContenidoRecibidoDeposito
     {
         $solicitud = DB::table('recepciones.solicitudes_deposito')->where('id', $solicitudId)->first();
         if (!$solicitud || !$solicitud->contenido_validado_en) return null;
+
+        $itemsVerificacion = RecepcionLoteEloquentModel::query()
+            ->where('solicitud_deposito_id', $solicitudId)
+            ->value('items_verificacion') ?? [];
+        $conformidadGlobal = collect($itemsVerificacion)->contains(
+            fn (array $item): bool => $item['item'] === ItemVerificacionRecepcion::CONFORMIDAD_GLOBAL && $item['resultado'] === 'Sí',
+        );
+        if ($conformidadGlobal) {
+            return [
+                'proyecto' => $solicitud->solicitud_proyecto,
+                'conformidad_global' => true,
+                'individuos' => null,
+                'registros' => [],
+            ];
+        }
+
         $filas = DB::table('recepciones.contenido_recepcion')->where('solicitud_id', $solicitudId)->orderBy('created_at')->orderBy('id')->get();
         if ($filas->isEmpty()) throw new \DomainException('El contenido validado no conserva sus registros de recepción.');
-        return ['proyecto' => $solicitud->solicitud_proyecto, 'individuos' => $filas->sum('cantidad'), 'registros' => $filas->map(static fn ($fila): array => [
+        return ['proyecto' => $solicitud->solicitud_proyecto, 'conformidad_global' => false, 'individuos' => $filas->sum('cantidad'), 'registros' => $filas->map(static fn ($fila): array => [
             'id' => $fila->id, 'identificador' => $fila->identificador, 'cantidad' => (int)$fila->cantidad,
             'datos' => json_decode($fila->datos_dwc, true, 512, JSON_THROW_ON_ERROR), 'observaciones' => $fila->observaciones ?? '',
         ])->all()];
     }
 
-    /** Los expedientes históricos sin esta etapa mantienen su ingreso original. */
+    /** La confirmación global respalda la matriz revisada como fuente del ingreso. */
     public function paraIngreso(string $solicitudId, array $declaradas): array
     {
         $contenido = $this->detalle($solicitudId);
-        if ($contenido === null) return $declaradas;
+        if ($contenido === null || $contenido['conformidad_global']) return $declaradas;
         $mapper = new FilaCatalogoMapper;
         $fuentes = [];
         foreach ($declaradas as $fila) {

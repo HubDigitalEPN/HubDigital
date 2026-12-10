@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\GestionPrestamosRecepciones\Domain\Entities;
 
+use Modules\GestionPrestamosRecepciones\Domain\Services\EsquemaMatriz;
 use Modules\GestionPrestamosRecepciones\Domain\Services\NormalizadorCamposDwC;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\EstadoRegistroEspecimen;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\RegistroEspecimenId;
@@ -20,6 +21,8 @@ use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\RegistroEspecimenId;
  */
 final class RegistroEspecimen
 {
+    public const MOTIVO_REVISION_IDENTIFICACION_PARCIAL = 'Identificación parcial declarada en el Excel. Requiere revisión taxonómica de curaduría.';
+
     private RegistroEspecimenId $id;
 
     private string $nombreCientifico;
@@ -185,6 +188,27 @@ final class RegistroEspecimen
         }
 
         $this->estado = EstadoRegistroEspecimen::ValidadoTecnicamente;
+    }
+
+    public function aceptarIdentificacionConSp(): bool
+    {
+        if (! EsquemaMatriz::identificacionConSp($this->nombreCientifico)) {
+            return false;
+        }
+
+        $advertenciaAutomatica = $this->estado === EstadoRegistroEspecimen::ValidacionManualPorCuraduria
+            && $this->motivoJustificacion === self::MOTIVO_REVISION_IDENTIFICACION_PARCIAL
+            && $this->comentarioJustificacion === null
+            && $this->nombreCorregido === null;
+        if ($this->estado !== EstadoRegistroEspecimen::Pendiente && ! $advertenciaAutomatica) {
+            return false;
+        }
+
+        $this->noCatalogado = false;
+        $this->motivoJustificacion = null;
+        $this->estado = EstadoRegistroEspecimen::ValidadoTecnicamente;
+
+        return true;
     }
 
     /**

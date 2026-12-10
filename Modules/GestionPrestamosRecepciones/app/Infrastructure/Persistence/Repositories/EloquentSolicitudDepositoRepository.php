@@ -213,6 +213,10 @@ final class EloquentSolicitudDepositoRepository implements SolicitudDepositoRepo
                 $model->acta_transferencia_dominio['ruta'],
             )
             : null;
+        $datosFaltantes = $model->datos_faltantes ?? [];
+        if ($model->grupoDeclaradoParaDeposito() !== null) {
+            $datosFaltantes = array_values(array_diff($datosFaltantes, ['Grupo Animal']));
+        }
 
         return SolicitudDeposito::reconstituir(
             id: SolicitudDepositoId::from($model->id),
@@ -235,7 +239,7 @@ final class EloquentSolicitudDepositoRepository implements SolicitudDepositoRepo
             localidad: $model->localidad,
             origenDonacion: $model->origen_donacion,
             documentosAdjuntos: $documentosAdjuntos,
-            datosFaltantes: $model->datos_faltantes ?? [],
+            datosFaltantes: $datosFaltantes,
             nombreInvestigadorDocumento: $model->nombre_investigador_documento,
             datosIngresadosManualmente: $model->datos_ingresados_manualmente ?? [],
             nroIndividuos: $model->nro_individuos !== null ? (string) $model->nro_individuos : null,

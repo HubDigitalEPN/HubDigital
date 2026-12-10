@@ -168,16 +168,20 @@
 
     @if($contenidoRecibido ?? null)
         <p><strong>Proyecto:</strong> {{ $contenidoRecibido['proyecto'] }}</p>
-        <p><strong>Contenido constatado:</strong> {{ count($contenidoRecibido['registros']) }} registros · {{ $contenidoRecibido['individuos'] }} individuos.</p>
-        <table class="detalle-tabla">
-            <thead><tr><th>Recipiente / lote</th><th>Identificación constatada</th><th>Individuos</th></tr></thead>
-            <tbody>@foreach($contenidoRecibido['registros'] as $registro)
-                <tr><td>{{ $registro['identificador'] }}</td><td>{{ $registro['datos']['scientificName'] }}</td><td>{{ $registro['cantidad'] }}</td></tr>
-            @endforeach</tbody>
-        </table>
-        <ul class="detalle">@foreach($contenidoRecibido['registros'] as $registro)
-            @if(trim($registro['observaciones']) !== '')<li><strong>{{ $registro['identificador'] }}:</strong> {{ $registro['observaciones'] }}</li>@endif
-        @endforeach</ul>
+        @if($contenidoRecibido['conformidad_global'])
+            <p><strong>Conformidad técnica:</strong> El contenido recibido es correcto y corresponde al indicado en la solicitud.</p>
+        @else
+            <p><strong>Contenido constatado:</strong> {{ count($contenidoRecibido['registros']) }} registros · {{ $contenidoRecibido['individuos'] }} individuos.</p>
+            <table class="detalle-tabla">
+                <thead><tr><th>Recipiente / lote</th><th>Identificación constatada</th><th>Individuos</th></tr></thead>
+                <tbody>@foreach($contenidoRecibido['registros'] as $registro)
+                    <tr><td>{{ $registro['identificador'] }}</td><td>{{ $registro['datos']['scientificName'] }}</td><td>{{ $registro['cantidad'] }}</td></tr>
+                @endforeach</tbody>
+            </table>
+            <ul class="detalle">@foreach($contenidoRecibido['registros'] as $registro)
+                @if(trim($registro['observaciones']) !== '')<li><strong>{{ $registro['identificador'] }}:</strong> {{ $registro['observaciones'] }}</li>@endif
+            @endforeach</ul>
+        @endif
     @endif
 
     <div class="section">

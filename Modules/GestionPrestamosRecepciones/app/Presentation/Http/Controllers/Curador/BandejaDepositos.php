@@ -72,12 +72,24 @@ final class BandejaDepositos extends Component
      */
     public function priorizar(string $id, PriorizarSolicitudEnColaHandler $handler): void
     {
+        $this->cambiarPrioridad($id, PrioridadSolicitud::Prioritaria, $handler);
+    }
+
+    public function quitarPrioridad(string $id, PriorizarSolicitudEnColaHandler $handler): void
+    {
+        $this->cambiarPrioridad($id, PrioridadSolicitud::Normal, $handler);
+    }
+
+    private function cambiarPrioridad(string $id, PrioridadSolicitud $prioridad, PriorizarSolicitudEnColaHandler $handler): void
+    {
         ($handler)(new PriorizarSolicitudEnColaInput(
             solicitudId: $id,
-            prioridad: PrioridadSolicitud::Prioritaria->value,
+            prioridad: $prioridad->value,
         ));
 
-        $this->dispatch('toast', message: 'Solicitud marcada como prioritaria.');
+        $this->dispatch('toast', message: $prioridad === PrioridadSolicitud::Prioritaria
+            ? 'Solicitud marcada como prioritaria.'
+            : 'Solicitud devuelta a prioridad normal.');
     }
 
     /**

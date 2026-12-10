@@ -55,6 +55,9 @@ Característica: Aprobación documental de la solicitud
         Dado que la solicitud está en estado "Pendiente de Revisión por Curaduría"
         Cuando el curador la clasifica como "Prioritaria"
         Entonces la solicitud se posiciona al inicio de la cola de revisión de curaduría
+        Y la prioridad guardada de la solicitud es "Prioritaria"
+        Cuando el curador la clasifica como "Normal"
+        Entonces la prioridad guardada de la solicitud es "Normal"
 
     @donacion
     Escenario: El curador aprueba una donación con transferencia de dominio

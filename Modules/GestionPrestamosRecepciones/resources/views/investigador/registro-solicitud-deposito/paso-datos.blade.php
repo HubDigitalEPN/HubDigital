@@ -77,7 +77,7 @@
                 'N.º Investigación' => 'Documento de procedencia de los especimenes',
                 'Grupo Animal' => $tipoTramite === 'Donación'
                     ? 'Formato solicitud donación'
-                    : 'Copia del permiso de movilización',
+                    : (filled($solicitudGrupo ?? null) ? 'Solicitud de depósito' : 'Copia del permiso de movilización'),
                 'Provincia' => 'Copia del permiso de movilización',
                 'Administración Política' => 'Documento de procedencia de los especimenes',
                 'Localidad' => 'Copia del permiso de movilización',
@@ -91,7 +91,9 @@
                 'N.º Permiso Recolección'  => 'Número del permiso emitido por el Ministerio del Ambiente y Agua (MAE/MAATE) que autoriza la recolección de los especímenes en campo.',
                 'N.º Permiso Movilización' => 'Número de la guía de movilización emitida por el MAE que autoriza el traslado de los especímenes desde su lugar de recolección.',
                 'N.º Investigación'        => 'Número o código del proyecto de investigación bajo el cual se obtuvieron los especímenes en el país de origen. Puede ser una referencia institucional, gubernamental o de la colección foránea.',
-                'Grupo Animal'             => 'Referencia taxonómica del grupo de especímenes que se deposita. Puede indicarse a nivel de Familia, Género o Especie.',
+                'Grupo Animal'             => $tipoTramite === 'Depósito' && filled($solicitudGrupo ?? null)
+                    ? 'Es el grupo de especímenes seleccionado en el paso Solicitud.'
+                    : 'Referencia taxonómica del grupo de especímenes que se deposita. Puede indicarse a nivel de Familia, Género o Especie.',
                 'Provincia'                => 'Provincia del Ecuador donde se realizó la recolección de los especímenes.',
                 'Administración Política'  => 'División político-administrativa del lugar de recolección en el país de origen. Puede ser una provincia, departamento, estado u otra unidad administrativa equivalente.',
                 'Localidad'                => 'Nombre específico del lugar donde se recolectaron los especímenes (ciudad, área natural, reserva, parroquia, etc.).',
@@ -111,6 +113,7 @@
                     $valor = $soloEdicionDeTextos ? null : ($datosExtraidos[$campo] ?? null);
                     $fuente = $fuentesPorCampo[$campo] ?? null;
                     $esManual = !$soloEdicionDeTextos && in_array($campo, $datosIngresadosManualmente);
+                    $esGrupoDeSolicitud = $campo === 'Grupo Animal' && $tipoTramite === 'Depósito' && filled($solicitudGrupo ?? null);
                 @endphp
 
                 <x-gestionprestamosrecepciones::sum-cell
@@ -118,11 +121,11 @@
                     :valor="$valor"
                     :fuente="$fuente"
                     :faltante="$esFaltante"
-                    :manual="$esManual && !$esFaltante"
+                    :manual="$esManual && !$esFaltante && !$esGrupoDeSolicitud"
                     :solo-edicion-de-textos="$soloEdicionDeTextos"
                     :ayuda="$tooltipsPorCampo[$campo] ?? null"
                 >
-                    @unless($soloEdicionDeTextos)
+                    @unless($soloEdicionDeTextos || $esGrupoDeSolicitud)
                     @if($campo === 'Localidad' && $finalidadActividad !== '')
                         <button type="button" wire:click="volverAPasoCompletado(3)" class="mt-2 cursor-pointer text-xs text-science-blue after:absolute after:inset-0">Cambiar en Origen</button>
                     @elseif($esFaltante)

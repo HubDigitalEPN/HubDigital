@@ -804,7 +804,8 @@ export async function comprobarUIFocal(caso) {
         const root=q('[data-documento-ingreso-listo]'),link=root.querySelector('a[download]');
         checks.ready=!!link && root.textContent.includes('LOTE-');
         checks.automatic=root.getAttribute('x-init').includes('descargar.click()');
-        checks.fallback=link.textContent.trim()==='Descargar documento de ingreso' && link.href.includes('/documento.pdf');
+        checks.fallback=link.textContent.trim()==='Descargar documento de ingreso (PDF)' && link.href.includes('/documento.pdf');
+        checks.contrast=getComputedStyle(link).color==='rgb(255, 255, 255)';
         checks.status=!!root.querySelector('[role=status]');
     } else if(caso==='depositos_firma') {
         await wait(()=>q('[data-ver-documento-firmado]'));
@@ -815,6 +816,14 @@ export async function comprobarUIFocal(caso) {
         const pdf=all('iframe').find(x=>x.title==='PDF completo de la solicitud de depósito' && x.getClientRects().length);
         checks.signedPreview=!new URL(pdf.src).searchParams.has('original') && pdf.src.includes('/documento.pdf');
         checks.frame=pdf.getBoundingClientRect().height>200;
+    } else if (caso === 'depositos_grupo_declarado') {
+        const resumen = () => q('[data-disposicion-campo="Grupo Animal"]');
+        await wait(() => resumen()?.querySelector('p'));
+        const componente = Livewire.find(resumen().closest('[wire\\:id]').getAttribute('wire:id'));
+        const grupo = componente.$get('solicitudGrupo');
+        checks.grupoDeclarado = ['Macroinvertebrados acuáticos', 'Invertebrados terrestres'].includes(grupo)
+            && resumen().querySelector('p').textContent.trim() === grupo;
+        checks.catalogo = !resumen().querySelector('button[wire\\:click]');
     } else if(caso==='depositos_selector_anidado') {
         const button=label=>all('button').find(x=>x.textContent.trim()===label);
         const editorButton=all('button').find(x=>x.getAttribute('wire:click')==="abrirEditorManual('Grupo Animal')");
@@ -897,6 +906,27 @@ export async function comprobarUIFocal(caso) {
         checks.noIntake=!all('button,a').some(x=>/^(Anunciar entrega|Actualizar entrega|Recibir material|Validar documento de ingreso)$/.test(x.textContent.trim()));
         checks.documents=!!all('a').find(x=>x.textContent.trim()==='Consultar documento de ingreso del expediente');
         checks.status=!!q('[data-estado-aviso-ingreso]');
+    } else if (caso === 'depositos_prioridad') {
+        const filas = () => all('tr[wire\\:key^="bandeja-fila-"]');
+        await wait(() => filas().length);
+        const quitar = 'button[wire\\:click^="quitarPrioridad("]';
+        const priorizar = 'button[wire\\:click^="priorizar("]';
+        const conPrioridad = filas().find(fila => fila.textContent.includes('Prioritaria') && fila.querySelector(quitar));
+        const sinPrioridad = filas().find(fila => fila.querySelector(priorizar));
+        checks.reversion = conPrioridad?.querySelector(quitar)?.textContent.trim() === 'Quitar prioridad';
+        checks.priorizacion = sinPrioridad?.querySelector(priorizar)?.textContent.trim() === 'Priorizar';
+    } else if (caso === 'depositos_matriz_proyecto') {
+        const celdas = () => all('td[data-matriz-proyecto]').filter(celda => celda.getClientRects().length);
+        await wait(() => celdas().length);
+        const textosLargos = celdas().filter(celda => celda.textContent.trim().length > 90);
+        checks.proyectoLegible = textosLargos.length > 0 && textosLargos.every(celda => {
+            const texto = celda.querySelector('div > span');
+            if (!texto || getComputedStyle(celda).whiteSpace !== 'normal') return false;
+            const limites = celda.getBoundingClientRect();
+            const rango = document.createRange();
+            rango.selectNodeContents(texto);
+            return [...rango.getClientRects()].every(rect => rect.left >= limites.left - 1 && rect.right <= limites.right + 1);
+        });
     } else if(caso==='depositos_ingreso') {
         await wait(()=>q('[data-validar-ingreso-qr]'));
         const root=q('[data-validar-ingreso-qr]');
@@ -910,14 +940,20 @@ export async function comprobarUIFocal(caso) {
         checks.noDuplicate=!all('button').some(x=>x.textContent.trim()==='Recibir material');
     } else if(caso==='depositos_contenido') {
         await wait(()=>q('[data-contenido-recepcion]'));
-        const fill=fillModel;
-        fill('identificador','QA-RECIPIENTE-UI');fill('cantidad','2');fill('scientificName','Neoponera apicalis');fill('recordNumber','QA0001');
-        all('button').find(x=>x.textContent.trim()==='Guardar registro validado').click();await wait(()=>all('tbody tr').some(x=>x.textContent.includes('QA-RECIPIENTE-UI')));
-        checks.tabulated=all('tbody tr').some(x=>x.textContent.includes('Neoponera apicalis') && x.textContent.includes('2'));
-        for(const checkbox of q('[data-contenido-recepcion]').querySelectorAll('[role=checkbox]')) if(checkbox.getAttribute('aria-checked')!=='true') checkbox.click();
-        all('button').find(x=>x.textContent.trim()==='Marcar recibida y validada').click();await wait(()=>q('[data-contenido-recepcion]').textContent.includes('Contenido cerrado.'));
+        const guardar=()=>all('[data-contenido-recepcion] button').find(x=>x.textContent.trim()==='Guardar registro validado');
+        const respuesta=valor=>q('[data-contenido-recepcion] [data-flux-radio][value="'+valor+'"]');
+        await wait(()=>['si','no'].every(valor=>respuesta(valor)?.hasAttribute('aria-checked')));
+        checks.respuestaExplicita=['si','no'].every(valor=>respuesta(valor)?.getAttribute('aria-checked')==='false');
+        checks.sinCamposIndividuales=!['identificador','cantidad','scientificName','recordNumber','preparations'].some(campo=>model(campo));
+        respuesta('no').click();
+        await wait(()=>q('[data-conformidad-pendiente]') && guardar()?.disabled);
+        checks.pendiente=q('[data-conformidad-pendiente]').textContent.includes('La recepción queda pendiente');
+        respuesta('si').click();
+        await wait(()=>respuesta('si')?.getAttribute('aria-checked')==='true' && guardar()?.disabled===false);
+        guardar().click();
+        await wait(()=>q('[data-contenido-recepcion]').textContent.includes('Contenido cerrado.'));
         checks.validated=q('[data-contenido-recepcion]').textContent.includes('Recibida y validada');
-        checks.closed=!all('button').some(x=>x.textContent.trim()==='Guardar registro validado' || x.textContent.trim()==='Marcar recibida y validada');
+        checks.closed=!guardar();
     } else if(caso==='captura_dwc') {
         await wait(()=>q('[data-captura-dwc]'));
         all('button').find(x=>x.textContent.trim()==='Nuevo registro').click();await wait(()=>model('datos.taxonNombre'));

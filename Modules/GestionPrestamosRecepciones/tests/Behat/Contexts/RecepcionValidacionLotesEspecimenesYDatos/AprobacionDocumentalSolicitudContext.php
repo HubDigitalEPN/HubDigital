@@ -655,6 +655,14 @@ final class AprobacionDocumentalSolicitudContext extends BaseContext
         );
     }
 
+    #[Then('la prioridad guardada de la solicitud es :prioridad')]
+    public function laPrioridadGuardadaDeLaSolicitudEs(string $prioridad): void
+    {
+        Assert::assertNull($this->excepcionCapturada);
+        $solicitud = $this->repo->buscarPorId($this->solicitudEnCurso->id());
+        Assert::assertSame($prioridad, $solicitud?->prioridad()->value);
+    }
+
     // =========================================================================
     // ESCENARIO (@donacion): El curador aprueba una donación con transferencia
     // =========================================================================

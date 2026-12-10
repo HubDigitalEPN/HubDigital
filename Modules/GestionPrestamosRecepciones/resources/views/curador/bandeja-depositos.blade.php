@@ -1,3 +1,5 @@
+@use('Modules\GestionPrestamosRecepciones\Domain\ValueObjects\EstadoSolicitudDeposito')
+
 <div class="hub-transactional-ui hub-depositos-ui hub-workspace p-4 sm:p-6 space-y-5"
     x-data
     @toast.window="$flux.toast($event.detail.message)">
@@ -136,10 +138,11 @@
                         @foreach($solicitudes as $solicitud)
                             @php
                                 $esPrioritaria = $solicitud->prioridad === 'Prioritaria';
+                                $accionPrioridad = ($esPrioritaria ? 'quitarPrioridad' : 'priorizar')."('{$solicitud->id}')";
                                 $recepcion = $recepciones->get($solicitud->id);
                                 $actaPendiente = $recepcion !== null;
                             @endphp
-                            <tr class="hover:bg-bg-main transition-colors">
+                            <tr wire:key="bandeja-fila-{{ $solicitud->id }}" class="hover:bg-bg-main transition-colors">
                                 <td class="px-4 py-3 font-mono text-xs text-text-secondary whitespace-nowrap">
                                     {{ $solicitud->numero ?? '—' }}
                                 </td>
@@ -175,12 +178,12 @@
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap">
                                     <div class="flex items-center justify-end gap-2">
-                                        @if(! $esResueltas && ! $esActas && ! $esPrioritaria)
-                                            <flux:button size="sm" variant="ghost" icon="flag"
-                                                wire:click="priorizar('{{ $solicitud->id }}')"
-                                                wire:loading.attr="disabled" wire:target="priorizar('{{ $solicitud->id }}')">
-                                                <flux:icon wire:loading wire:target="priorizar('{{ $solicitud->id }}')" name="arrow-path" class="animate-spin size-3.5" />
-                                                Priorizar
+                                        @if(! $esResueltas && ! $esActas && (! $esPrioritaria || $solicitud->estado === EstadoSolicitudDeposito::PendienteDeRevisionPorCuraduria->value))
+                                            <flux:button size="sm" variant="ghost" :icon="$esPrioritaria ? 'arrow-uturn-left' : 'flag'"
+                                                wire:click="{{ $accionPrioridad }}"
+                                                wire:loading.attr="disabled" wire:target="{{ $accionPrioridad }}">
+                                                <flux:icon wire:loading wire:target="{{ $accionPrioridad }}" name="arrow-path" class="animate-spin size-3.5" />
+                                                {{ $esPrioritaria ? 'Quitar prioridad' : 'Priorizar' }}
                                             </flux:button>
                                         @endif
                                         @if($recepcionesFirmadas->has($solicitud->id))
@@ -213,10 +216,11 @@
             @foreach($solicitudes as $solicitud)
                 @php
                     $esPrioritaria = $solicitud->prioridad === 'Prioritaria';
+                    $accionPrioridad = ($esPrioritaria ? 'quitarPrioridad' : 'priorizar')."('{$solicitud->id}')";
                     $recepcion = $recepciones->get($solicitud->id);
                     $actaPendiente = $recepcion !== null;
                 @endphp
-                <div class="rounded-lg border border-border bg-surface shadow-sm p-4 space-y-3">
+                <div wire:key="bandeja-tarjeta-{{ $solicitud->id }}" class="rounded-lg border border-border bg-surface shadow-sm p-4 space-y-3">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <p class="font-mono text-xs text-text-secondary">{{ $solicitud->numero ?? '—' }}</p>
@@ -251,12 +255,12 @@
                     </dl>
 
                     <div class="flex flex-col gap-2 pt-1">
-                        @if(! $esResueltas && ! $esActas && ! $esPrioritaria)
-                            <flux:button variant="ghost" icon="flag" class="w-full"
-                                wire:click="priorizar('{{ $solicitud->id }}')"
-                                wire:loading.attr="disabled" wire:target="priorizar('{{ $solicitud->id }}')">
-                                <flux:icon wire:loading wire:target="priorizar('{{ $solicitud->id }}')" name="arrow-path" class="animate-spin size-3.5" />
-                                Priorizar
+                        @if(! $esResueltas && ! $esActas && (! $esPrioritaria || $solicitud->estado === EstadoSolicitudDeposito::PendienteDeRevisionPorCuraduria->value))
+                            <flux:button variant="ghost" :icon="$esPrioritaria ? 'arrow-uturn-left' : 'flag'" class="w-full"
+                                wire:click="{{ $accionPrioridad }}"
+                                wire:loading.attr="disabled" wire:target="{{ $accionPrioridad }}">
+                                <flux:icon wire:loading wire:target="{{ $accionPrioridad }}" name="arrow-path" class="animate-spin size-3.5" />
+                                {{ $esPrioritaria ? 'Quitar prioridad' : 'Priorizar' }}
                             </flux:button>
                         @endif
                         @if($recepcionesFirmadas->has($solicitud->id))

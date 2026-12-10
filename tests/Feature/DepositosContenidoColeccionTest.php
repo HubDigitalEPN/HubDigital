@@ -11,6 +11,8 @@ use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRec
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionInput;
 use Modules\GestionPrestamosRecepciones\Domain\Entities\MatrizEspecies;
 use Modules\GestionPrestamosRecepciones\Domain\Repositories\MatrizEspeciesRepositoryInterface;
+use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\ItemVerificacionRecepcion;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\RecepcionLoteEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel as Solicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\ContenidoRecibidoDeposito;
 use Smalot\PdfParser\Parser;
@@ -93,4 +95,31 @@ test('el contenido cerrado sin filas se rechaza y la declaracion no se usa como 
     $s = crearContenidoParaColeccion();
     DB::table('recepciones.contenido_recepcion')->where('solicitud_id',$s->id)->delete();
     expect(fn () => app(ContenidoRecibidoDeposito::class)->detalle($s->id))->toThrow(DomainException::class, 'no conserva');
+});
+
+test('el alta usa la matriz revisada cuando el lote tiene confirmación de conformidad global', function (): void {
+    $s = crearContenidoParaColeccion();
+    DB::table('recepciones.contenido_recepcion')->where('solicitud_id', $s->id)->delete();
+    $s->forceFill(['recepcion_qr_en' => now()])->save();
+    RecepcionLoteEloquentModel::create([
+        'id' => (string) Str::uuid(),
+        'solicitud_deposito_id' => $s->id,
+        'codigo_qr' => $s->codigo_qr,
+        'tipo_tramite' => 'Depósito',
+        'estado' => 'Verificado Físicamente',
+        'items_verificacion' => [['item' => ItemVerificacionRecepcion::CONFORMIDAD_GLOBAL, 'resultado' => 'Sí']],
+    ]);
+
+    $contenido = app(ContenidoRecibidoDeposito::class)->detalle($s->id);
+    expect($contenido['conformidad_global'])->toBeTrue()
+        ->and($contenido['individuos'])->toBeNull()
+        ->and($contenido['registros'])->toBeEmpty();
+    $puerto = app(IngresoColeccionPort::class);
+    expect($puerto->ingresarLote($s->id, 'Temporal')->especimenesCreados)->toBe(1);
+    $fila = DB::table('taxonomia.especimenes')->where('acta_recepcion', $s->codigo_qr)->sole();
+    expect($fila->taxon_verbatim)->toBe('Dolichoderus sp. QA')
+        ->and($fila->individual_count)->toBe(12)
+        ->and($fila->specimen_notes)->toContain('Nota original conservada.');
+    expect($puerto->ingresarLote($s->id, 'Temporal')->omitidosPorDuplicado)->toBe(1);
+    expect(DB::table('recepciones.contenido_recepcion')->where('solicitud_id', $s->id)->exists())->toBeFalse();
 });

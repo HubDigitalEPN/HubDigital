@@ -12,6 +12,10 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Modules\GestionPrestamosRecepciones\Application\Ports\GeneradorActaRecepcionPort;
+use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionHandler;
+use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionInput;
+use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\ItemVerificacionRecepcion;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Adapters\NotificacionCuratoriaAdapter;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\CodigoQrDisponibleNotification;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\EstadoEntregaNotification;
@@ -19,6 +23,7 @@ use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\LoteRecibid
 use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\NuevaSolicitudPorRevisarNotification;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\SolicitudEnviadaNotification;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\SolicitudRechazadaNotification;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\RecepcionLoteEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel as Solicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\DocumentoIngresoDeposito;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\RecepcionQrDeposito;
@@ -170,7 +175,7 @@ test('el QR exige firma y Técnico autenticado y abrirlo no recibe el material',
     $this->actingAs(User::factory()->create(['rol' => RolUsuario::PASANTE]))->get($url)->assertForbidden();
 });
 
-test('el Técnico recibe por QR una sola vez y solo cierra tras tabular y verificar todo el contenido', function (): void {
+test('el Técnico recibe por QR una sola vez y solo cierra cuando confirma la conformidad global', function (): void {
     $dueno = User::factory()->depositante()->create();
     $curador = User::factory()->curador()->create();
     $tecnico = User::factory()->receptor()->create();
@@ -183,19 +188,36 @@ test('el Técnico recibe por QR una sola vez y solo cierra tras tabular y verifi
     expect($s->refresh()->recepcion_qr_por)->toBe($tecnico->id)->and($s->contenido_validado_en)->toBeNull();
     Notification::assertNotSentTo($curador, LoteRecibidoParaActaNotification::class);
     $pantalla = Livewire::actingAs($tecnico)->test(ContenidoRecepcion::class, ['id' => $s->id]);
-    $pantalla->set('contenidoCompleto', true)->set('criterios', [true, true, true, true])->call('finalizar')->assertHasErrors('contenidoCompleto');
-    $pantalla->set('identificador', 'Recipiente 1')->set('cantidad', 2)->set('scientificName', 'Neoponera apicalis')
-        ->call('guardarRegistro')->assertHasNoErrors();
-    $pantalla->set('contenidoCompleto', true)->set('criterios', [true, true, true, true])->call('finalizar')->assertHasNoErrors();
+    $pantalla->call('finalizar')->assertHasErrors('conformidad');
+    $pantalla->set('conformidad', 'no')->call('finalizar')->assertHasNoErrors()->assertSee('La recepción queda pendiente.');
+    expect($s->refresh()->contenido_validado_en)->toBeNull()
+        ->and($s->recepcionLote->estado)->toBe('En Verificación')
+        ->and($s->recepcionLote->items_verificacion)->toBeEmpty();
+    Notification::assertNotSentTo($curador, LoteRecibidoParaActaNotification::class);
+    $actaUrl = route('prestamos.curador.deposito.acta', $s->id);
+    $this->actingAs($curador)->get($actaUrl)->assertOk()->assertDontSee('Generar acta final');
+
+    Livewire::actingAs($tecnico);
+    $pantalla->set('conformidad', 'si')->call('finalizar')->assertHasNoErrors()->assertSee('Recibida y validada');
+    $pantalla->call('finalizar')->assertHasNoErrors();
     expect($s->refresh()->contenido_validado_por)->toBe($tecnico->id)->and($s->contenido_validado_en)->not->toBeNull();
-    Notification::assertSentTo($curador, LoteRecibidoParaActaNotification::class);
-    Notification::assertSentTo($creador, LoteRecibidoParaActaNotification::class);
+    $items = RecepcionLoteEloquentModel::query()->where('solicitud_deposito_id', $s->id)->value('items_verificacion');
+    expect($items)->toHaveCount(1)
+        ->and($items[0]['item'])->toBe(ItemVerificacionRecepcion::CONFORMIDAD_GLOBAL)
+        ->and($items[0]['resultado'])->toBe('Sí');
+    Notification::assertSentToTimes($curador, LoteRecibidoParaActaNotification::class, 1);
+    Notification::assertSentToTimes($creador, LoteRecibidoParaActaNotification::class, 1);
+    $this->actingAs($curador)->get($actaUrl)->assertOk()->assertSee('Generar acta final');
+    $detalle = app(ConsultarDetalleRecepcionHandler::class)->handle(new ConsultarDetalleRecepcionInput($s->id));
+    $pdf = app(GeneradorActaRecepcionPort::class)->generar($detalle);
+    expect((new Parser)->parseContent($pdf)->getText())->toContain('Conformidad técnica:', 'Detalle declarado en la solicitud:')
+        ->not->toContain('Identificación constatada');
+
     expect($s->estadoPresentacion())->toBe('Recibida y validada');
     $this->actingAs($dueno)->get(route('prestamos.investigador.mis-depositos'))->assertOk()->assertSee('Recibida y validada');
     $this->get(route('dashboard'))->assertOk()->assertSee('Recibida y validada');
     $this->actingAs($tecnico)->get(route('prestamos.receptor.depositos', ['vista' => 'historial']))->assertOk()->assertSee('Recibida y validada');
-    $pantalla->set('identificador', 'No permitido')->set('scientificName', 'Otra especie')->call('guardarRegistro')->assertStatus(409);
-    expect(DB::table('recepciones.contenido_recepcion')->where('solicitud_id', $s->id)->count())->toBe(1);
+    expect(DB::table('recepciones.contenido_recepcion')->where('solicitud_id', $s->id)->exists())->toBeFalse();
 });
 
 test('no recibir una entrega por QR exige motivo y solo el Curador autoriza otro intento con historial', function (): void {

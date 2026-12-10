@@ -34,24 +34,23 @@ final class PriorizarSolicitudEnColaHandler
     public function __invoke(PriorizarSolicitudEnColaInput $input): PriorizarSolicitudEnColaOutput
     {
         $id = SolicitudDepositoId::from($input->solicitudId);
-        $solicitud = $this->repo->buscarPorId($id);
-
-        if ($solicitud === null) {
-            throw SolicitudNoEncontradaException::conId($input->solicitudId);
-        }
-
         $prioridad = PrioridadSolicitud::from($input->prioridad);
 
-        $solicitud->priorizar($prioridad);
+        $this->transactionManager->executeTransactional(function () use ($id, $prioridad): void {
+            $solicitud = $this->repo->buscarPorIdParaActualizar($id);
 
-        $this->transactionManager->executeTransactional(function () use ($solicitud): void {
+            if ($solicitud === null) {
+                throw SolicitudNoEncontradaException::conId((string) $id);
+            }
+
+            $solicitud->priorizar($prioridad);
             $this->repo->guardar($solicitud);
             foreach ($solicitud->pullEvents() as $event) {
                 $this->eventPublisher->publish($event);
             }
         });
 
-        $posicion = $this->colaRevision->posicionEnLaCola((string) $solicitud->id());
+        $posicion = $this->colaRevision->posicionEnLaCola((string) $id);
 
         return PriorizarSolicitudEnColaOutput::fromPrimitives(
             prioridad: $prioridad->value,

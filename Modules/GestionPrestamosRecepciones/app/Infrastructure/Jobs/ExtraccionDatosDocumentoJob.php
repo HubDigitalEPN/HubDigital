@@ -280,7 +280,7 @@ final class ExtraccionDatosDocumentoJob implements ShouldQueue
             $datosIntegrados = new DatosIntegradosDocumento(
                 nroPermisoRecoleccion: $acumulado['nroPermisoRecoleccion'],
                 nroPermisoMovilizacion: $acumulado['nroPermisoMovilizacion'],
-                grupoAnimal: $acumulado['grupoAnimal'],
+                grupoAnimal: $modelSolicitud?->grupoDeclaradoParaDeposito() ?? $acumulado['grupoAnimal'],
                 provinciaOrigen: $acumulado['provinciaOrigen'],
                 localidad: $acumulado['localidad'],
                 origenDonacion: $acumulado['origenDonacion'],

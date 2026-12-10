@@ -10,6 +10,8 @@ namespace Modules\GestionPrestamosRecepciones\Domain\ValueObjects;
  */
 final readonly class ItemVerificacionRecepcion
 {
+    public const string CONFORMIDAD_GLOBAL = 'Conformidad global con la solicitud';
+
     public function __construct(
         public string $item,
         public string $resultado,

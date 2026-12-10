@@ -83,6 +83,25 @@ test('un evento crea un trabajo independiente por canal y soloCorreo no duplica 
         ->and($aviso->canalesExternos()->via(destinatarioCampana(false)))->toBe(['mail']);
 });
 
+test('el correo de envío de depósito confirma la revisión pendiente sin enlace y la campana conserva el acceso', function (): void {
+    $aviso = new Avisos\SolicitudEnviadaNotification('00000000-0000-0000-0000-000000000001', 'DEP-001', 'Depósito');
+    $destinatario = (object) ['name' => 'María'];
+    $correo = $aviso->toMail($destinatario);
+    $texto = app(\Illuminate\Mail\Markdown::class)->renderText($correo->markdown, $correo->data())->toHtml();
+
+    expect($correo->render()->toHtml())->toContain(
+        'Plataforma de Gestión de Información · Laboratorio de Invertebrados',
+        'Hola, María:',
+        'Tu solicitud fue enviada y está pendiente de revisión.',
+    )->not->toContain('href=', 'Consultar en HubDigital')
+        ->and($texto)->toContain('Laboratorio de Invertebrados', 'Hola, María:', 'Tu solicitud fue enviada y está pendiente de revisión.')
+        ->not->toContain('http://', 'https://')
+        ->and($aviso->toArray($destinatario)['url'])->toBe(route('prestamos.investigador.deposito.detalle', $aviso->solicitudId));
+
+    $donacion = new Avisos\SolicitudEnviadaNotification($aviso->solicitudId, 'DON-001', 'Donación');
+    expect($donacion->toMail($destinatario)->actionText)->toBe('Consultar en HubDigital');
+});
+
 test('la vigencia push permite esperar siete días y respeta la configuración del servidor', function (): void {
     $usuario = destinatarioCampana();
     expect(config('webpush.ttl'))->toBe(604800);

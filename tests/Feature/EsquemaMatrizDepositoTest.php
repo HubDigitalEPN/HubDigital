@@ -36,11 +36,12 @@ test('la cuadrícula de matrices cambia el orden y conserva el ejemplo de la col
 
 test('la plantilla corta descarga las 40 columnas oficiales y conserva colores, ejemplo, guía y leyenda', function (): void {
     $libro = app(\Modules\GestionPrestamosRecepciones\Infrastructure\Files\PlantillaMatrizDepositante::class)->crear();
-    $ruta = tempnam(sys_get_temp_dir(), 'depositante-v3-');
+    $ruta = tempnam(sys_get_temp_dir(), 'depositante-v4-');
     try {
         $hoja = $libro->getSheet(0);
         $general = array_column(\App\Support\PlantillasLaboratorio::referencia()['catalogo'], 'cabecera', 'campo');
         $campos = array_column(\App\Support\PlantillasLaboratorio::referencia()['depositantes'], 'campo');
+        $general = ['individualCount' => 'individualCount', 'typECaste' => 'typeCaste'] + $general;
         expect($hoja->rangeToArray('A1:AN1')[0])->toBe(array_map(static fn ($c) => $general[$c], $campos));
         expect($hoja->getHighestDataColumn())->toBe('AN')
             ->and($hoja->getCell('A1')->getValue())->toBe('recordNumber')
@@ -48,10 +49,11 @@ test('la plantilla corta descarga las 40 columnas oficiales y conserva colores, 
             ->and($hoja->getStyle('A1')->getFill()->getStartColor()->getARGB())->toBe('FFFFC000')
             ->and($hoja->getStyle('C1')->getFill()->getStartColor()->getARGB())->toBe('FFFFC000')
             ->and($hoja->getCell('C2')->getValue())->toBe('consulting')
-            ->and((string) $hoja->getCell('A3')->getValue())->toContain('Código de campo')
-            ->and((string) $hoja->getCell('H3')->getValue())->toBe(\App\Support\PlantillasLaboratorio::referencia()['depositantes'][7]['descripcion'])
-            ->and($hoja->getCell('A5')->getValue())->toBe('Clave')
-            ->and($hoja->getCell('A7')->getValue())->toBe('campo sugerido, caso aplique, se agradece el aporte');
+            ->and($hoja->getCell('A3')->getValue())->toBeNull()
+            ->and((string) $hoja->getCell('A4')->getValue())->toContain('Código de campo')
+            ->and((string) $hoja->getCell('H4')->getValue())->toBe(\App\Support\PlantillasLaboratorio::referencia()['depositantes'][7]['descripcion'])
+            ->and($hoja->getCell('A6')->getValue())->toBe('Clave')
+            ->and($hoja->getCell('A8')->getValue())->toBe('campo sugerido, caso aplique, se agradece el aporte');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($libro))->save($ruta);
         $resultado = app(LectorMatrizDeposito::class)->leer($ruta);
         expect($resultado['registros'])->toHaveCount(1)->and($resultado['filas'])->toBe([2])

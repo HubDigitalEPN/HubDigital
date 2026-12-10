@@ -618,7 +618,7 @@
                                                         'bg-warning/10' => $adv,
                                                         'bg-bio-green/10' => $saneada && ! $adv,
                                                         'text-text-secondary' => ! $adv && ! $saneada,
-                                                    ])>
+                                                    ]) @if(in_array($col, ['datasetName', 'projectName'], true)) data-matriz-proyecto @endif>
                                                         @if($editando)
                                                             {{-- Edición curatorial: sanar el formato sin devolver el trámite --}}
                                                             <div class="flex items-center gap-1.5">

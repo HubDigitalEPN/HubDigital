@@ -56,6 +56,7 @@ use Modules\GestionPrestamosRecepciones\Application\UseCases\SolicitarRevisionDo
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ValidarDocumentacionInicial\ValidarDocumentacionInicialHandler;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ValidarDocumentacionInicial\ValidarDocumentacionInicialInput;
 use Modules\GestionPrestamosRecepciones\Domain\Entities\MatrizEspecies;
+use Modules\GestionPrestamosRecepciones\Domain\Entities\RegistroEspecimen;
 use Modules\GestionPrestamosRecepciones\Domain\Exceptions\CamposDwCFaltantesException;
 use Modules\GestionPrestamosRecepciones\Domain\Exceptions\CamposObligatoriosVaciosException;
 use Modules\GestionPrestamosRecepciones\Domain\Exceptions\SolicitudDepositoYaProcesada;
@@ -732,7 +733,7 @@ final class RegistroSolicitudDeposito extends Component
             $this->datosExtraidos = $this->construirDatosExtraidos($model);
             $this->metadatosExtraccion = $model->extraccion_metadatos ?? [];
             $this->aplicarResultadosDocumentales($this->metadatosExtraccion);
-            $this->datosFaltantes = array_values(array_diff($model->datos_faltantes ?? [], ['Localidad']));
+            $this->datosFaltantes = $this->faltantesDeDatos($model);
             $this->datosIngresadosManualmente = $model->datos_ingresados_manualmente ?? [];
 
             // Eliminar faltantes obsoletos que ya no pertenecen al flujo actual
@@ -891,6 +892,16 @@ final class RegistroSolicitudDeposito extends Component
             'N.º Morfoespecies' => $model->nro_morfoespecies !== null ? (string) $model->nro_morfoespecies : null,
             'N.º Lotes' => $model->nro_lotes !== null ? (string) $model->nro_lotes : null,
         ];
+    }
+
+    private function faltantesDeDatos(SolicitudDepositoEloquentModel $model): array
+    {
+        $camposResueltos = ['Localidad'];
+        if ($model->grupoDeclaradoParaDeposito() !== null) {
+            $camposResueltos[] = 'Grupo Animal';
+        }
+
+        return array_values(array_diff($model->datos_faltantes ?? [], $camposResueltos));
     }
 
     private function persistirEstadoWizard(): void
@@ -2162,7 +2173,7 @@ final class RegistroSolicitudDeposito extends Component
             $this->estadoDocumental = $outputValidar->estadoDocumental->value;
 
             $this->datosExtraidos = $this->construirDatosExtraidos($model);
-            $this->datosFaltantes = array_values(array_diff($model->datos_faltantes ?? [], ['Localidad']));
+            $this->datosFaltantes = $this->faltantesDeDatos($model);
             $this->datosIngresadosManualmente = $model->datos_ingresados_manualmente ?? [];
 
             // Eliminar faltantes obsoletos que ya no pertenecen al flujo actual.
@@ -2202,10 +2213,11 @@ final class RegistroSolicitudDeposito extends Component
         }
 
         if ($this->tipoTramite === TipoTramite::Deposito->value) {
+            $grupo = trim($this->solicitudGrupo);
             if ($this->origenRecoleccion === 'Exterior (Extranjero)') {
                 $this->datosExtraidos = [
                     'N.º Investigación' => null,
-                    'Grupo Animal' => null,
+                    'Grupo Animal' => $grupo !== '' ? $grupo : null,
                     'Administración Política' => null,
                     'Localidad' => null,
                     'N.º Individuos' => null,
@@ -2214,7 +2226,7 @@ final class RegistroSolicitudDeposito extends Component
                 $this->datosExtraidos = [
                     'N.º Permiso Recolección' => null,
                     'N.º Permiso Movilización' => null,
-                    'Grupo Animal' => null,
+                    'Grupo Animal' => $grupo !== '' ? $grupo : null,
                     'Provincia' => null,
                     'Localidad' => null,
                     'N.º Individuos' => null,
@@ -2227,7 +2239,10 @@ final class RegistroSolicitudDeposito extends Component
             )) {
                 unset($this->datosExtraidos['N.º Permiso Recolección'], $this->datosExtraidos['N.º Permiso Movilización']);
             }
-            $this->datosFaltantes = array_values(array_diff(array_keys($this->datosExtraidos), ['Localidad']));
+            $this->datosFaltantes = array_values(array_diff(
+                array_keys($this->datosExtraidos),
+                $grupo !== '' ? ['Localidad', 'Grupo Animal'] : ['Localidad'],
+            ));
         } else {
             $this->datosExtraidos = [
                 'Grupo Animal' => null,
@@ -2271,6 +2286,10 @@ final class RegistroSolicitudDeposito extends Component
 
     public function abrirEditorManual(string $campo): void
     {
+        if ($campo === 'Grupo Animal' && $this->tipoTramite === TipoTramite::Deposito->value && filled($this->solicitudGrupo)) {
+            return;
+        }
+
         if (! in_array($campo, ['Cargo', 'Institución'], true) && ! array_key_exists($campo, $this->datosExtraidos)) {
             return;
         }
@@ -2382,6 +2401,12 @@ final class RegistroSolicitudDeposito extends Component
         $clave = $this->claveSegura($campo);
         $valor = $this->datosEnEdicion[$clave] ?? '';
         $this->resetValidation(['datosEnEdicion.'.$clave]);
+
+        if ($campo === 'Grupo Animal' && $this->tipoTramite === TipoTramite::Deposito->value && filled($this->solicitudGrupo)) {
+            $this->addError("datosEnEdicion.{$clave}", 'El grupo procede de la solicitud firmada.');
+
+            return;
+        }
 
         if (trim((string) $valor) === '' && $campo !== 'Localidad') {
             $this->addError("datosEnEdicion.{$clave}", 'El valor no puede estar vacío.');
@@ -2950,7 +2975,9 @@ final class RegistroSolicitudDeposito extends Component
             }
             if ($actualizar && $this->fuenteMatriz === 'excel'
                 && EsquemaMatriz::identificacionParcial($registro->datosDwC(), $registro->nombreCientifico())) {
-                $matriz->mantenerNombreOriginal($id, 'Identificación parcial declarada en el Excel. Requiere revisión taxonómica de curaduría.');
+                if (! $matriz->aceptarIdentificacionConSp($id)) {
+                    $matriz->mantenerNombreOriginal($id, RegistroEspecimen::MOTIVO_REVISION_IDENTIFICACION_PARCIAL);
+                }
                 $huboActualizacionEntidad = true;
             } else {
                 $porConsultar[$id] = $registro->nombreCientifico();

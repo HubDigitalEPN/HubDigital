@@ -23,7 +23,9 @@
     @elseif($solicitud->flujoIngreso()->cerrado())
         <flux:callout variant="success" heading="Finalizada · acta firmada">Consulta los documentos y el historial del expediente.</flux:callout>
     @elseif($solicitud->recepcion_qr_en)
-        <flux:callout variant="success" :heading="$solicitud->contenido_validado_en ? 'Recibida y validada' : 'Recibida · pendiente de validar contenido'">Recepción registrada. El registro detallado del contenido es la siguiente etapa.</flux:callout>
+        <flux:callout variant="success" :heading="$solicitud->contenido_validado_en ? 'Recibida y validada' : 'Recibida · pendiente de validar contenido'">
+            {{ $solicitud->contenido_validado_en ? 'Curaduría ya puede continuar con el acta final.' : 'Comprueba si el contenido recibido corresponde a la solicitud.' }}
+        </flux:callout>
         @if($solicitud->flujoIngreso()->puedeValidarContenido())
             <flux:button variant="primary" :href="route('depositos.ingreso.contenido', $solicitud->id)" wire:navigate>Registrar y validar contenido</flux:button>
         @endif
