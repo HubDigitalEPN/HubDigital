@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Enums\RolUsuario;
 use App\Models\User;
+use App\Support\BotonesSistema;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -102,13 +103,17 @@ class Dashboard extends Component
     {
         $inicio = microtime(true);
         $user = Auth::user();
+        $rol = $user->rolActivo();
 
-        if (in_array($user->rolActivo(), [RolUsuario::CURADOR, RolUsuario::AYUDANTE_CURADOR], true)) {
-            \App\Support\BotonesSistema::autorizar('panel.curador');
+        if ($rol === RolUsuario::CURADOR) {
+            BotonesSistema::autorizar('panel.curador');
         }
 
-        $vista = match ($user->rolActivo()) {
-            RolUsuario::CURADOR, RolUsuario::AYUDANTE_CURADOR, RolUsuario::CURADOR => view('livewire.dashboard.curador-panel', [
+        $mostrarCuraduria = $rol === RolUsuario::CURADOR
+            || ($rol === RolUsuario::AYUDANTE_CURADOR && BotonesSistema::permitido('panel.curador', $user));
+
+        $vista = match (true) {
+            $mostrarCuraduria => view('livewire.dashboard.curador-panel', [
                 ...$this->resumenCuraduria(),
                 'graficoFamilias' => $this->graficoFamilias(),
                 'graficoDeterminacion' => $this->graficoDeterminacion(),
@@ -118,12 +123,12 @@ class Dashboard extends Component
                 ...$this->archivoCuratorial(),
                 'administracion' => $user->esAdministrador() ? $this->resumenAdministracion() : null,
             ]),
-            RolUsuario::PASANTE => view('livewire.dashboard.pasante-panel'),
-            RolUsuario::DEPOSITANTE => view(
+            $rol === RolUsuario::PASANTE => view('livewire.dashboard.pasante-panel'),
+            $rol === RolUsuario::DEPOSITANTE => view(
                 'livewire.dashboard.depositante-panel',
                 $this->estadisticasDepositante((string) $user->id),
             ),
-            default => view('livewire.dashboard.perfil-panel', ['rol' => $user->rolActivo()]),
+            default => view('livewire.dashboard.perfil-panel', ['rol' => $rol]),
         };
         $this->inicioVista = microtime(true);
         if (app()->environment('local')) {

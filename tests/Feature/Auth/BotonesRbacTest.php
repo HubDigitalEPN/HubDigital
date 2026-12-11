@@ -40,6 +40,27 @@ test('el ayudante accede a descargas curatoriales y no administra permisos ni us
     Livewire::actingAs($ayudante)->test(GestionBotones::class)->assertForbidden();
 });
 
+test('el Técnico entra al inicio y puede elegir recepción aunque carezca del panel curatorial', function (): void {
+    $persona = User::query()->where('email_normalizado', 'hernan.troya@yahoo.com')->first()
+        ?? User::factory()->depositante()->create(['email' => 'hernan.troya@yahoo.com']);
+    $persona->sincronizarRoles([RolUsuario::DEPOSITANTE, RolUsuario::AYUDANTE_CURADOR], RolUsuario::DEPOSITANTE);
+    $rol = RolUsuario::AYUDANTE_CURADOR->value;
+
+    DB::table('usuarios.permisos_botones')->updateOrInsert(
+        ['boton' => 'panel.curador', 'rol' => $rol],
+        ['ver' => false, 'usar' => false],
+    );
+
+    $this->actingAs($persona)->withSession(['rol_activo' => RolUsuario::DEPOSITANTE->value]);
+    Livewire::test(SelectorRolActivo::class)->call('cambiar', $rol)->assertRedirect(route('dashboard'));
+    expect(session('rol_activo'))->toBe($rol)
+        ->and(BotonesSistema::permitido('panel.curador', $persona))->toBeFalse();
+    $this->get(route('dashboard'))->assertOk()
+        ->assertSeeText('Abre las pantallas asignadas a tu perfil desde el menú lateral.')
+        ->assertSee(route('prestamos.receptor.depositos'));
+    $this->get(route('prestamos.receptor.depositos'))->assertOk()->assertSeeText('Recepción física de lotes');
+});
+
 test('la matriz conserva permisos separados de ver y usar y bloquea HTTP y Livewire tras revocar', function (): void {
     $admin = User::factory()->administrador()->create();
     $tecnico = User::factory()->receptor()->create();
