@@ -70,7 +70,7 @@
                     No se puede firmar una versión regenerada silenciosamente. Emita una nueva versión y revísela completa antes de firmar.
                 </flux:callout.text>
                 <x-slot name="actions">
-                    <flux:button wire:click="reemitirOriginal({{ $originalVersion }})" wire:loading.attr="disabled" variant="primary" icon="document-arrow-path">
+                    <flux:button wire:click="reemitirOriginal({{ $originalVersion }})" wire:loading.attr="disabled" variant="primary" icon="arrow-path">
                         Reemitir versión para revisión
                     </flux:button>
                 </x-slot>
@@ -79,7 +79,6 @@
             <div class="rounded-xl border border-border bg-surface shadow-sm overflow-hidden">
                 <div class="border-b border-border p-5">
                     <flux:heading size="lg" level="2">Firmador HubDigital</flux:heading>
-
                 </div>
 
                 <div class="grid gap-6 p-5 2xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]" wire:key="firma-acta-{{ $originalReferencia }}"
@@ -116,12 +115,7 @@
                                 class="block w-full rounded-lg border border-border bg-white p-2.5 text-sm" />
                         </flux:field>
 
-                        <label class="flex items-start gap-2 text-sm text-text-primary">
-                            <input type="checkbox" required class="mt-1 rounded border-border" x-ref="consentimiento" />
-                            <span>Confirmo que revisé el documento y que el certificado seleccionado me pertenece o estoy autorizado para usarlo.</span>
-                        </label>
-
-                        <flux:button wire:dirty.attr="disabled" wire:target="borrador" x-on:click="if (!$refs.consentimiento.checked) { error = 'Debe confirmar la revisión y autorización.' } else { firmar() }"
+                        <flux:button wire:dirty.attr="disabled" wire:target="borrador" x-on:click="firmar()"
                             x-bind:disabled="estado === 'procesando'" variant="primary" icon="key" class="w-full">
                             <span x-show="estado !== 'procesando'">Firmar electrónicamente</span>
                             <span x-show="estado === 'procesando'">Firmando y validando…</span>

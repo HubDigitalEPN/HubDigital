@@ -4,7 +4,7 @@
     "description": "Gestión de depósitos y colecciones biológicas del MEPN.",
     "lang": "es-EC",
     "id": "/",
-    "start_url": "/",
+    "start_url": "/dashboard",
     "scope": "/",
     "display": "standalone",
     "background_color": "#f5f7fa",

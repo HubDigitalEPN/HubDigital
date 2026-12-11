@@ -33,7 +33,16 @@
 <script src="{{ asset('js/textos-sistema.js') }}?v={{ filemtime(public_path('js/textos-sistema.js')) }}" defer></script>
 <script src="{{ asset('js/mapa-pantalla-completa.js') }}?v={{ filemtime(public_path('js/mapa-pantalla-completa.js')) }}" defer></script>
 <style>.hub-map-fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:9999!important;background:white}.leaflet-container:fullscreen{width:100vw!important;height:100dvh!important}</style>
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0{{ ($espacioTrabajoMovil ?? false) ? ', viewport-fit=cover' : '' }}" />
+@if(request()->routeIs('home') && request()->query() === [])
+    <script>
+        // Una instalación anterior puede conservar la portada como URL de inicio.
+        if (window.matchMedia('(max-width: 767px)').matches
+            && (navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches)) {
+            window.location.replace(@json(route('dashboard', absolute: false)));
+        }
+    </script>
+@endif
 @if(request()->routeIs('laboratorio'))<link rel="stylesheet" href="{{ asset('css/pagina-laboratorio.css') }}?v={{ filemtime(public_path('css/pagina-laboratorio.css')) }}" />@endif
 @if(request()->routeIs('laboratorio'))<script src="{{ asset('js/laboratorio-layout.js') }}?v={{ filemtime(public_path('js/laboratorio-layout.js')) }}" data-navigate-once></script>@endif
 <style>:root { color-scheme: light; } :root.dark { color-scheme: dark; }</style>

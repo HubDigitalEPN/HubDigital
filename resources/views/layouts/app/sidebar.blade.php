@@ -1,8 +1,13 @@
 <!DOCTYPE html>
-@php use App\Enums\RolUsuario; @endphp
+@php
+    use App\Enums\RolUsuario;
+
+    $entradasMenu = app(\App\Support\MenuLateral::class)->visiblePara(auth()->user()->rolActivo());
+@endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
-        @include('partials.head')
+        @include('partials.head', ['espacioTrabajoMovil' => true])
+        <link rel="stylesheet" href="{{ asset('css/sistema-movil.css') }}?v={{ filemtime(public_path('css/sistema-movil.css')) }}" />
         <script>
             try {
                 if (localStorage.getItem('flux-sidebar-collapsed-desktop') === null) {
@@ -11,9 +16,9 @@
             } catch (_) {}
         </script>
     </head>
-    <body @class(['min-h-screen bg-bg-main', 'hub-curator-ui' => auth()->user()?->esCurador()])>
+    <body @class(['hub-sistema min-h-screen bg-bg-main', 'hub-curator-ui' => auth()->user()?->esCurador()])>
         <x-estado-conectividad />
-        <flux:sidebar sticky :collapsible="true" class="hub-app-sidebar border-e border-border bg-blue-navy">
+        <flux:sidebar id="hub-menu-principal" sticky :collapsible="true" class="hub-app-sidebar border-e border-border bg-blue-navy">
 
             <div class="hub-sidebar-collapse-row">
                 <a href="{{ route('dashboard') }}" wire:navigate class="hub-sidebar-logo" aria-label="Hub Digital, ir al dashboard" title="Hub Digital">
@@ -21,11 +26,14 @@
                 </a>
                 <span class="hub-sidebar-collapse-label">Menú</span>
                 <flux:sidebar.collapse tooltip="Contraer o ampliar menú" class="hub-sidebar-collapse-control" />
+                <button class="hub-cerrar-menu-movil" type="button" aria-label="Cerrar menú" x-data x-on:click="$dispatch('flux-sidebar-toggle')">
+                    <flux:icon name="x-mark" class="size-6" />
+                </button>
             </div>
 
             <flux:sidebar.nav class="hub-sidebar-navigation mt-0 min-h-0 flex-1 overflow-y-auto pb-3 pt-4">
                 @auth
-                    @foreach(app(\App\Support\MenuLateral::class)->visiblePara(auth()->user()->rolActivo()) as $entrada)
+                    @foreach($entradasMenu as $entrada)
                         @if($entrada['ruta'] !== null)
                             <flux:sidebar.item :icon="$entrada['icono']" :href="route($entrada['ruta'])" :title="$entrada['texto']"
                                 :current="request()->routeIs(...$entrada['activas'])" wire:navigate>{{ $entrada['texto'] }}</flux:sidebar.item>
@@ -77,18 +85,23 @@
 
         {{-- Barra superior compartida por todas las pantallas internas. --}}
         <flux:header class="hub-mobile-header hub-app-topbar border-b border-blue-navy bg-blue-navy">
-            <flux:sidebar.toggle class="text-white/80 hover:text-white lg:hidden" icon="bars-2" inset="left" />
+            <flux:sidebar.toggle class="hub-barra-escritorio text-white/80 hover:text-white lg:hidden" icon="bars-2" inset="left" />
 
-            <a href="{{ route('dashboard') }}" wire:navigate class="hub-mobile-brand hub-topbar-brand">
+            <a href="{{ route('dashboard') }}" wire:navigate class="hub-mobile-brand hub-topbar-brand hub-marca-escritorio">
                 <img src="{{ \App\Support\FotosEditoriales::url(\App\Support\FotosEditoriales::CABECERA_SISTEMA) }}"
                      alt="{{ \App\Support\FotosEditoriales::alt(\App\Support\FotosEditoriales::CABECERA_SISTEMA, \App\Support\FotosEditoriales::ALT_SISTEMA) }}"
                      class="h-10 w-auto max-w-24 rounded bg-white p-1 object-contain sm:max-w-32" data-logo-cabecera
                      x-data x-on:logo-cabecera-publicado.window="$el.src = $event.detail.url; $el.alt = $event.detail.alt" />
                 <span><strong>Plataforma de Gestión de Información</strong><small>Laboratorio de Invertebrados</small><small>Escuela Politécnica Nacional</small></span>
             </a>
+            <a href="{{ route('dashboard') }}" wire:navigate class="hub-marca-app" aria-label="Inicio de HubDigital">
+                <x-app-logo-icon class="hub-marca-app__icono" />
+                <span><strong>HubDigital</strong><small>{{ auth()->user()->rolActivo()->etiqueta() }}</small></span>
+            </a>
 
             <div class="hub-mobile-actions flex items-center justify-end gap-1 text-white">
                 <span class="hub-topbar-identity"><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->rolActivo()->etiqueta() }}</small></span>
+                <div class="hub-cuenta-escritorio">
                 <flux:dropdown position="top" align="end">
                     <flux:profile
                         :initials="auth()->user()->initials()"
@@ -164,7 +177,8 @@
                     </form>
                     </flux:menu>
                 </flux:dropdown>
-                <div class="flex items-center">
+                </div>
+                <div class="hub-app-campana flex items-center">
                     <livewire:campana-notificaciones />
                 </div>
             </div>
@@ -173,6 +187,7 @@
         {{ $slot }}
 
         @auth
+            <x-app-mobile-navigation :entradas="$entradasMenu" />
             <x-account-settings-modal />
         @endauth
 
@@ -191,6 +206,7 @@
                     const syncInert = () => {
                         sidebar.inert = breakpoint.matches
                             && sidebar.hasAttribute('data-flux-sidebar-collapsed-mobile');
+                        document.querySelector('[data-hub-menu-movil]')?.setAttribute('aria-expanded', String(breakpoint.matches && !sidebar.inert));
                     };
 
                     const observer = new MutationObserver(syncInert);

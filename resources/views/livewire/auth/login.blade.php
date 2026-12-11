@@ -1,8 +1,8 @@
 <div class="flex flex-col gap-6">
 
     {{-- Header --}}
-    <div class="flex flex-col gap-1 text-center">
-        <h1 class="font-display text-2xl font-bold text-blue-navy">Iniciar Sesión</h1>
+    <div class="hub-acceso-cabecera flex flex-col gap-1 text-center">
+        <h1 class="hub-acceso-titulo font-display text-2xl font-bold text-blue-navy">Iniciar Sesión</h1>
 
     </div>
 
@@ -50,7 +50,7 @@
                 <flux:label class="text-text-primary font-medium">Contraseña</flux:label>
                 @if (Route::has('password.request'))
                     <a href="{{ route('password.request') }}" wire:navigate
-                       class="text-xs text-science-blue hover:underline">
+                       class="hub-acceso-recuperar-escritorio text-xs text-science-blue hover:underline">
                         ¿Olvidó su contraseña?
                     </a>
                 @endif
@@ -62,6 +62,9 @@
             />
             <flux:error name="password" />
         </flux:field>
+        @if (Route::has('password.request'))
+            <a href="{{ route('password.request') }}" wire:navigate class="hub-acceso-recuperar-movil">¿Olvidaste tu contraseña?</a>
+        @endif
 
         <p class="text-xs text-text-secondary">La contraseña debe escribirse manualmente en cada inicio de sesión.</p>
 
@@ -82,7 +85,7 @@
     </form>
 
     {{-- Divider --}}
-    <div class="relative flex items-center gap-3">
+    <div class="hub-acceso-separador relative flex items-center gap-3">
         <div class="h-px flex-1 bg-border"></div>
         <span class="text-xs text-text-secondary">o</span>
         <div class="h-px flex-1 bg-border"></div>

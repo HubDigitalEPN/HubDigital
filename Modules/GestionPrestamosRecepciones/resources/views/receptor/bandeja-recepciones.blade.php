@@ -1,19 +1,26 @@
-<div class="hub-transactional-ui hub-depositos-ui hub-workspace p-4 sm:p-6 space-y-4">
+<div class="hub-transactional-ui hub-depositos-ui hub-workspace hub-recepcion p-4 sm:p-6 space-y-4">
     <div>
-        <flux:heading size="xl" level="1" class="font-display">Recepción física de lotes</flux:heading>
+        <flux:heading size="xl" level="1" class="font-display">
+            <span class="hub-recepcion-titulo-escritorio">Recepción física de lotes</span>
+            <span class="hub-recepcion-titulo-movil">Recepción física</span>
+        </flux:heading>
 
     </div>
 
-    <section class="rounded-xl border border-border bg-surface p-4 shadow-sm" x-data="hubEscanerIngreso">
+    <section class="hub-recepcion-captura rounded-xl border border-border bg-surface p-4 shadow-sm" x-data="hubEscanerIngreso">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
+            <div class="hub-recepcion-cabecera">
                 <h2 class="font-display text-lg font-semibold text-blue-navy">Ingreso de ventanilla</h2>
 
             </div>
-            <form wire:submit="abrirPorCodigo" class="grid w-full gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] lg:w-[36rem]">
-                <flux:input wire:model="codigoQr" icon="qr-code" placeholder="LOTE-ABC123" aria-label="Código QR del lote" autocomplete="off" />
-                <flux:button type="button" icon="camera" x-on:click="iniciar" x-bind:disabled="activo">Escanear QR</flux:button>
-                <flux:button type="submit" variant="primary" icon="arrow-right">Abrir</flux:button>
+            <form wire:submit="abrirPorCodigo" class="hub-recepcion-form grid w-full gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] lg:w-[36rem]">
+                <flux:button class="hub-recepcion-escanear" type="button" icon="camera" x-on:click="iniciar" x-bind:disabled="activo">Escanear QR</flux:button>
+                <div class="hub-recepcion-manual">
+                    <label for="codigo-qr-recepcion" class="hub-recepcion-etiqueta">Código QR del lote</label>
+                    <flux:input id="codigo-qr-recepcion" class="hub-recepcion-codigo" wire:model="codigoQr" icon="qr-code" placeholder="LOTE-ABC123"
+                        aria-label="Código QR del lote" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                    <flux:button class="hub-recepcion-abrir" type="submit" variant="primary" icon="arrow-right">Abrir</flux:button>
+                </div>
             </form>
         </div>
         <div x-show="activo" x-cloak class="mt-4 space-y-3">
@@ -24,10 +31,10 @@
         <flux:error name="codigoQr" class="mt-2" />
     </section>
 
-    <section class="grid gap-2 rounded-lg border border-border bg-surface p-2 shadow-sm lg:grid-cols-[auto_minmax(18rem,1fr)] lg:items-center" aria-label="Filtros de recepciones">
-    <div class="inline-flex max-w-full overflow-x-auto p-1" role="tablist" aria-label="Estado de recepciones">
+    <section class="hub-recepcion-filtros grid gap-2 rounded-lg border border-border bg-surface p-2 shadow-sm lg:grid-cols-[auto_minmax(18rem,1fr)] lg:items-center" aria-label="Filtros de recepciones">
+    <div class="hub-recepcion-estados inline-flex max-w-full overflow-x-auto p-1" role="group" aria-label="Estado de recepciones">
         @foreach (['pendientes' => 'Por recibir', 'verificacion' => 'Validar contenido', 'historial' => 'Historial'] as $valor => $etiqueta)
-            <button type="button" wire:click="cambiarVista('{{ $valor }}')"
+            <button type="button" wire:click="cambiarVista('{{ $valor }}')" aria-pressed="{{ $vista === $valor ? 'true' : 'false' }}"
                 @class([
                     'inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                     'bg-blue-navy text-white' => $vista === $valor,
@@ -43,13 +50,13 @@
         @endforeach
     </div>
 
-    <flux:input wire:model.live.debounce.300ms="busqueda" icon="magnifying-glass" placeholder="Buscar por número, QR o nombre del consultor" aria-label="Buscar lotes" />
+    <flux:input class="hub-recepcion-busqueda" wire:model.live.debounce.300ms="busqueda" icon="magnifying-glass" placeholder="Buscar lotes" aria-label="Buscar lotes" />
     </section>
 
     <div class="grid gap-3">
         @forelse($solicitudes as $solicitud)
             @php $recepcion = $recepciones->get($solicitud->id); @endphp
-            <div class="rounded-xl border border-border bg-surface p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-4">
+            <div class="hub-recepcion-lote rounded-xl border border-border bg-surface p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-4">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="font-mono text-xs text-text-secondary">{{ $solicitud->numero }}</span>
@@ -66,9 +73,9 @@
                         @endif
                     </div>
                     <p class="mt-2 font-medium text-text-primary">{{ $nombres[$solicitud->investigador_id] ?? $solicitud->nombre_investigador_documento }}</p>
-                    <p class="mt-1 text-xs text-text-secondary">Lote {{ $solicitud->codigo_qr }} Â· {{ $solicitud->grupo_animal ?? 'Grupo por confirmar' }}@if($solicitud->entrega_programada_para) · Prevista: @fechaEc($solicitud->entrega_programada_para, 'd/m H:i')@endif</p>
+                    <p class="mt-1 text-xs text-text-secondary">Lote {{ $solicitud->codigo_qr }} · {{ $solicitud->grupo_animal ?? 'Grupo por confirmar' }}@if($solicitud->entrega_programada_para) · Prevista: @fechaEc($solicitud->entrega_programada_para, 'd/m H:i')@endif</p>
                 </div>
-                <flux:button class="mt-3 w-full sm:mt-0 sm:w-auto" variant="primary" icon="clipboard-document-check" wire:navigate
+                <flux:button class="hub-recepcion-lote-accion mt-3 w-full sm:mt-0 sm:w-auto" variant="primary" icon="clipboard-document-check" wire:navigate
                     href="{{ $solicitud->recepcion_qr_en && ! $solicitud->flujoIngreso()->puedeRecibirNuevaEntrega() ? route('depositos.ingreso.contenido', $solicitud->id) : route('prestamos.lote.resolver', $solicitud->codigo_qr) }}">
                     {{ $solicitud->flujoIngreso()->puedeRecibirNuevaEntrega() ? 'Abrir nueva entrega' : ($solicitud->contenido_validado_en ? 'Recibida y validada' : ($solicitud->recepcion_qr_en ? 'Registrar y validar contenido' : ($recepcion ? 'Ver recepción' : 'Validar ingreso'))) }}
                 </flux:button>

@@ -1061,6 +1061,55 @@ export async function comprobarUIFocal(caso) {
         checks.pwa=!!q('link[rel="manifest"]')&&window.isSecureContext;
         checks.movil=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
         metrics={ancho:innerWidth,alto:innerHeight};
+    } else if(caso==='acceso_movil') {
+        const marca=q('.hub-acceso-marca');
+        const formulario=q('#hub-login-form');
+        const manifest=await fetch(q('link[rel="manifest"]').href).then(r=>r.json());
+        const boton=formulario.querySelector('button[type="submit"]');
+        checks.entrada=location.pathname==='/login'&&manifest.start_url==='/dashboard';
+        checks.marca=marca.getClientRects().length>0&&marca.innerText.trim()==='HubDigital';
+        const areaBoton=boton.getBoundingClientRect();
+        checks.controles=areaBoton.height>=44&&areaBoton.width>=formulario.getBoundingClientRect().width-2
+            && [...formulario.querySelectorAll('input[name="email"],input[name="password"]')].every(e=>e.getBoundingClientRect().height>=44)
+            && q('.hub-acceso-portal').getClientRects().length>0;
+        checks.ajuste=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
+        metrics={ancho:innerWidth,alto:innerHeight};
+    } else if(caso==='app_movil') {
+        const nav=q('.hub-navegacion-movil');
+        const marco=()=>q('.hub-marca-app').getClientRects().length>0&&nav.getClientRects().length>0;
+        const cuenta=all('.hub-navegacion-movil button').find(b=>b.innerText.trim()==='Cuenta');
+        checks.marco=marco()&&nav.querySelector('[aria-current="page"]').innerText.trim()==='Inicio';
+        checks.inicio=location.pathname==='/dashboard'&&q('.hub-inicio-movil h1').innerText==='Inicio'
+            && q('.hub-inicio-movil__principal').pathname==='/prestamos/receptor/depositos';
+        const avisos=Array.from({length:3},(_,i)=>window.hubNotify({id:`qa-aviso-movil-${i}`,message:'Vista temporal de un aviso de recepción para la comprobación local.'}));
+        const bandeja=q('.hub-in-app-toast-tray');
+        const area=bandeja.getBoundingClientRect();
+        checks.avisos=area.bottom<=nav.getBoundingClientRect().top&&area.height<=innerHeight*.28+1
+            && bandeja.scrollHeight>bandeja.clientHeight&&area.top>q('.hub-inicio-movil__principal').getBoundingClientRect().bottom;
+        avisos.forEach(aviso=>aviso.querySelector('.hub-in-app-toast__close').click());
+        cuenta.click();
+        await wait(()=>all('dialog[open]').some(d=>d.innerText.includes('Configuración de cuenta')));
+        const dialogo=all('dialog[open]').find(d=>d.innerText.includes('Configuración de cuenta'));
+        checks.cuenta=all('dialog[open] button').some(b=>b.innerText.trim()==='Roles');
+        const cerrar=[...dialogo.querySelectorAll('button')].find(b=>b.closest('dialog')===dialogo&&b.getAttribute('aria-label')==='Cerrar ventana');
+        if(!cerrar)throw Error('No aparece el botón para cerrar la configuración de cuenta.');
+        cerrar.click();
+        await wait(()=>!dialogo.open);
+        const abrirMenu=q('[data-hub-menu-movil]');
+        abrirMenu.click();
+        await wait(()=>abrirMenu.getAttribute('aria-expanded')==='true');
+        checks.menu=!q('#hub-menu-principal').inert;
+        q('.hub-cerrar-menu-movil').click();
+        await wait(()=>abrirMenu.getAttribute('aria-expanded')==='false');
+        nav.querySelector('a[href$="/prestamos/receptor/depositos"]').click();
+        await wait(()=>location.pathname==='/prestamos/receptor/depositos'&&q('.hub-recepcion-escanear'));
+        const escaner=q('.hub-recepcion-escanear');
+        const codigo=q('#codigo-qr-recepcion');
+        checks.recepcion=!escaner.disabled&&escaner.innerText.trim()==='Escanear QR'
+            && escaner.getBoundingClientRect().bottom<codigo.getBoundingClientRect().top
+            && q('.hub-navegacion-movil [aria-current="page"]').innerText.trim()==='Recepción';
+        checks.ajuste=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
+        metrics={ancho:innerWidth,alto:innerHeight};
     } else if(caso==='acta_editable') {
         await wait(()=>q('form[wire\\:submit="generar"]'));
         const formulario=q('form[wire\\:submit="generar"]');
@@ -1070,8 +1119,19 @@ export async function comprobarUIFocal(caso) {
         fillModel('borrador.proyecto','Validación local PWA y acta');
         formulario.requestSubmit();
         await wait(()=>q('iframe[title="Vista previa del PDF para firma"]'));
-        checks.pdf=q('iframe[title="Vista previa del PDF para firma"]').src.includes('version=');
-        checks.firma=!!q('[x-ref="consentimiento"]')&&document.body.innerText.includes('Firmar electrónicamente');
+        const vistaPdf=q('iframe[title="Vista previa del PDF para firma"]');
+        checks.pdf=vistaPdf.src.includes('version=');
+        const firmador=vistaPdf.closest('[x-data^="hubDigitalFirmador("]');
+        const certificado=firmador.querySelector('input[type="file"]');
+        const clave=firmador.querySelector('input[type="password"]');
+        const boton=[...firmador.querySelectorAll('button')].find(b=>b.innerText.includes('Firmar electrónicamente'));
+        checks.firma=!!(certificado && clave && boton && !firmador.querySelector('input[type="checkbox"]'));
+        if(checks.firma){
+            boton.click();
+            await wait(()=>Alpine.$data(firmador).error==='Selecciona un certificado .p12 o .pfx.');
+            await frame();
+            checks.firma=document.activeElement===certificado;
+        }
     } else throw Error('Contrato desconocido.');
     if(caso.startsWith('depositos_') || caso==='captura_dwc') checks.responsive=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
     return {caso,checks,metrics};

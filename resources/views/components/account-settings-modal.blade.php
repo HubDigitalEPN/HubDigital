@@ -47,6 +47,27 @@
 
                     </div>
                     <livewire:pages::settings.profile :modal-mode="true" :key="'account-settings-profile-'.auth()->id()" />
+                    <div class="hub-cuenta-movil mt-6 border-t border-border pt-4" x-data>
+                        <h4 class="font-semibold text-text-primary">Apariencia</h4>
+                        <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Apariencia">
+                            @foreach ([['light', 'sun', 'Claro'], ['dark', 'moon', 'Oscuro'], ['system', 'computer-desktop', 'Sistema']] as [$value, $icon, $label])
+                                <button type="button" role="radio" x-on:click="$flux.appearance = '{{ $value }}'" x-bind:aria-checked="$flux.appearance === '{{ $value }}'" x-bind:data-selected="$flux.appearance === '{{ $value }}'" class="hub-appearance-choice">
+                                    <flux:icon :name="$icon" class="size-4" />
+                                    <span>{{ $label }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                        <x-pwa-install-button />
+                        <x-pwa-notification-button />
+                        <details>
+                            <summary class="cursor-pointer font-semibold text-text-primary">Información de la plataforma</summary>
+                            <div class="mt-2 grid gap-1 text-sm text-science-blue">
+                                @foreach (['privacidad' => 'Política de privacidad', 'terminos' => 'Términos de uso', 'licencia' => 'Licencia', 'citar' => 'Cómo citar', 'creditos' => 'Créditos'] as $enlace => $etiqueta)
+                                    <a class="flex min-h-11 items-center" href="{{ route('portal.'.$enlace) }}">{{ $etiqueta }}</a>
+                                @endforeach
+                            </div>
+                        </details>
+                    </div>
                 </section>
 
                 @if($mostrarRoles)

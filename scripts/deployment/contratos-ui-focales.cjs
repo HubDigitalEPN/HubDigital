@@ -589,4 +589,23 @@ for(const id of ['accesos_unificados','recepcion_pwa','acta_editable']){
         (contracts[file]??=[]).push('tests/Feature/EntregaActaYAccesosTest.php');
     }
 }
+definitions.acceso_movil={
+    sources:['resources/views/layouts/auth/simple.blade.php','resources/views/livewire/auth/login.blade.php',
+        'resources/views/partials/head.blade.php','public/manifest.webmanifest','public/css/sistema-movil.css'],
+    checks:['entrada','marca','controles','ajuste'],
+};
+definitions.app_movil={
+    sources:['resources/views/layouts/app/sidebar.blade.php','resources/views/layouts/app.blade.php',
+        'resources/views/components/app-mobile-navigation.blade.php','resources/views/components/tecnico-inicio-movil.blade.php',
+        'resources/views/components/account-settings-modal.blade.php','resources/views/livewire/dashboard/perfil-panel.blade.php',
+        'Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','public/css/sistema-movil.css'],
+    checks:['marco','inicio','avisos','cuenta','menu','recepcion','ajuste'],
+};
+for(const [id,casos] of Object.entries({acceso_movil:['tests/Feature/Auth/AuthenticationTest.php'],
+    app_movil:['tests/Feature/DashboardTest.php','tests/Feature/EntregaActaYAccesosTest.php']})){
+    for(const file of definitions[id].sources){
+        (owner[file]??=[]).push(id);
+        (contracts[file]??=[]).push(...casos);
+    }
+}
 module.exports={definitions,owner,contracts,inputs,status,verify,approve,preserveCompatible,runnerFragment};
