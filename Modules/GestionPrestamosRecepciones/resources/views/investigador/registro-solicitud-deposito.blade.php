@@ -3,7 +3,6 @@
     x-data="{
         firmaOcupada: false,
         tipoTramite: $wire.entangle('tipoTramite'),
-        declaracionAceptada: $wire.entangle('declaracionAceptada'),
         matrizCargada: $wire.entangle('matrizCargada'),
         solicitudFirmada: $wire.entangle('solicitudFirmada'),
     }"
@@ -213,7 +212,7 @@
                             wire:click="enviarSolicitud"
                             wire:loading.attr="disabled"
                             wire:target="enviarSolicitud"
-                            x-bind:disabled="!declaracionAceptada || !solicitudFirmada"
+                            x-bind:disabled="!solicitudFirmada"
                         >
                             <flux:icon wire:loading wire:target="enviarSolicitud" name="arrow-path" class="animate-spin size-4 mr-1" />
                             {{ \Modules\GestionPrestamosRecepciones\Presentation\Support\PasosWizardDeposito::accionSiguiente($paso) }}

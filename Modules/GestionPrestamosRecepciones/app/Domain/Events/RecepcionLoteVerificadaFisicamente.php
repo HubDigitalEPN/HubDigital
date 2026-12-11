@@ -10,7 +10,7 @@ use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\SolicitudDepositoId;
 
 /**
  * Evento emitido cuando recepción EPN constata el lote y define el régimen de
- * tenencia propuesto. El alta en colección espera el acta final firmada.
+ * tenencia propuesto para el acta final.
  */
 final readonly class RecepcionLoteVerificadaFisicamente
 {

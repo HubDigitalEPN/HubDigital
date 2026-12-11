@@ -417,8 +417,6 @@ final class RegistroSolicitudDeposito extends Component
 
     // ── Paso 6 – Envío ────────────────────────────────────────────────────────────
 
-    public bool $declaracionAceptada = false;
-
     public string $estadoFinal = '';
 
     #[Locked]
@@ -3374,11 +3372,6 @@ final class RegistroSolicitudDeposito extends Component
 
     public function enviarSolicitud(EnviarSolicitudDepositoHandler $handler): void
     {
-        $this->validate(
-            ['declaracionAceptada' => 'accepted'],
-            ['declaracionAceptada.accepted' => 'Debes aceptar la declaración para enviar la solicitud.']
-        );
-
         $documento = SolicitudDepositoEloquentModel::query()
             ->whereKey($this->solicitudId)
             ->where('investigador_id', (string) auth()->id())
@@ -3471,10 +3464,6 @@ final class RegistroSolicitudDeposito extends Component
                 ) {
                     $this->documentosRequeridos[] = 'Copia del permiso de movilización';
                 }
-            }
-
-            if ($this->paso === 8) {
-                $this->declaracionAceptada = false;
             }
 
             $this->paso = $this->paso === 7 ? 4 : $this->paso - 1;

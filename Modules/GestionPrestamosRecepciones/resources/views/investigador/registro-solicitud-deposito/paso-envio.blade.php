@@ -166,10 +166,7 @@
         </div>
 
         {{-- Resumen de la solicitud --}}
-        @php
-            $soloEdicionDeTextos = $soloEdicionDeTextos ?? false;
-            $declaracion = 'Declaro bajo juramento que la información proporcionada y los documentos cargados son verídicos, y que cumplo con la normativa nacional e institucional vigente para el manejo de especímenes biológicos.';
-        @endphp
+        @php($soloEdicionDeTextos = $soloEdicionDeTextos ?? false)
         <div class="space-y-2">
             <flux:heading size="sm" level="3">Resumen de la solicitud</flux:heading>
 
@@ -237,24 +234,11 @@
             </div>
         </div>
 
-        {{-- Declaración jurada --}}
-        <div class="hub-send-columns">
-        <div class="space-y-2 border-l-2 border-blue-navy/20 bg-[#F8FAFC] px-3 py-2">
-            <flux:heading size="sm" level="3">Declaración del solicitante</flux:heading>
-            <div data-wizard-copy="{{ 'literal:'.$declaracion }}">
-                <flux:checkbox wire:model="declaracionAceptada"
-                    :label="\App\Support\TextosSistema::diccionario()[$declaracion] ?? $declaracion" />
-            </div>
-            <flux:error name="declaracionAceptada" />
-        </div>
-
         <div class="rounded-lg border border-bio-green/30 bg-surface p-3">
             <p class="text-sm font-semibold text-text-primary">Solicitud firmada en el paso 1</p>
             <a @unless($soloEdicionDeTextos) href="{{ route('depositos.solicitud.documento', ['id' => $solicitudId]) }}" target="_blank" @endunless class="mt-2 inline-block text-sm text-science-blue hover:underline">Ver oficio firmado</a>
             <flux:error name="solicitudFirmada" />
         </div>
-        </div>
-
     </div>
 
 @endif

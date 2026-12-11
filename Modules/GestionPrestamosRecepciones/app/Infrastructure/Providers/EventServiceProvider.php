@@ -9,7 +9,6 @@ use Modules\GestionPrestamosRecepciones\Domain\Events\ActaDevueltaPorFirmaInvali
 use Modules\GestionPrestamosRecepciones\Domain\Events\ActaEnviada;
 use Modules\GestionPrestamosRecepciones\Domain\Events\ActaFirmadaPorCurador;
 use Modules\GestionPrestamosRecepciones\Domain\Events\ActaFirmadaSubida;
-use Modules\GestionPrestamosRecepciones\Domain\Events\ActaRecepcionFirmada;
 use Modules\GestionPrestamosRecepciones\Domain\Events\ActaTransferenciaDominioGenerada;
 use Modules\GestionPrestamosRecepciones\Domain\Events\ActaValidada;
 use Modules\GestionPrestamosRecepciones\Domain\Events\DevolucionRegistrada;
@@ -34,7 +33,6 @@ use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\EnviarNotificac
 use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\EnviarNotificacionRecordatorioListener;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\EnviarNotificacionResultadoProrrogaListener;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\GenerarActaTransferenciaDominioListener;
-use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\IngresarLoteEnColeccionListener;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\IniciarPrestamoAlValidarActaListener;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\NotificarCuradorEventoPrestamoListener;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\RegistrarEventoHistorialListener;
@@ -49,9 +47,6 @@ class EventServiceProvider extends ServiceProvider
 {
     /** @var array<string, array<int, string>> */
     protected $listen = [
-        // Accesión museológica: la recepción física deja el material bajo custodia;
-        // solo el acta final firmada materializa la matriz en InventarioGestionColeccion.
-        ActaRecepcionFirmada::class => [IngresarLoteEnColeccionListener::class],
         ActaTransferenciaDominioGenerada::class => [GenerarActaTransferenciaDominioListener::class],
 
         SolicitudPrestamoRegistrada::class => [RegistrarEventoHistorialListener::class],

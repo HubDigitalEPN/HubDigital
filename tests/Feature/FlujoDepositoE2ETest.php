@@ -31,7 +31,6 @@ use Modules\GestionPrestamosRecepciones\Domain\Repositories\SolicitudDepositoRep
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\DetalleValidacionFirma;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\ItemChecklistRecepcion;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\ResultadoValidacionFirma;
-use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\IngresarLoteEnColeccionListener;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\LoteRecibidoParaActaNotification;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\RecepcionLoteEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel;
@@ -195,12 +194,10 @@ test('flujo integral separa depositante receptor y curador hasta el acta final f
         sha256Original: $sha256Original,
     ));
 
-    $listener = app(IngresarLoteEnColeccionListener::class);
-    foreach ($eventos->publishedEvents() as $evento) {
-        if ($evento instanceof ActaRecepcionFirmada) {
-            $listener->handle($evento);
-        }
-    }
+    $firmas = array_values(array_filter($eventos->publishedEvents(),
+        static fn ($evento): bool => $evento instanceof ActaRecepcionFirmada));
+    expect($firmas)->toHaveCount(1);
+    app('events')->dispatch($firmas[0]);
 
     $loteFinal = $recepciones->buscarPorSolicitudId($solicitud->id());
     expect($loteFinal->actaEmitida())->toBeTrue()
@@ -211,7 +208,7 @@ test('flujo integral separa depositante receptor y curador hasta el acta final f
         ->and($loteFinal->firmaMetadata()['proposito'])->toBe('acta_final_recepcion')
         ->and($loteFinal->firmaMetadata()['integridad_criptografica'])->toBeTrue()
         ->and($loteFinal->firmaMetadata()['contenido_oficial_coincide'])->toBeTrue()
-        ->and($ingresoColeccion->estadoColeccionDe((string) $solicitud->id()))->toBe('Temporal');
+        ->and($ingresoColeccion->estadoColeccionDe((string) $solicitud->id()))->toBeNull();
 
     expect(fn () => app(SubirActaRecepcionFirmadaHandler::class)(new SubirActaRecepcionFirmadaInput(
         solicitudId: (string) $solicitud->id(),

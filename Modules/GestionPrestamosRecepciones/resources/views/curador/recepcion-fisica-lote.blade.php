@@ -91,8 +91,7 @@
             <flux:callout.heading>Lote recibido y constatado</flux:callout.heading>
             <flux:callout.text>
                 La cadena de custodia quedó registrada. Se envió a curaduría una alerta con enlace
-                directo para generar y firmar el acta final. Hasta que la firma sea validada, los
-                especímenes no ingresan a la colección. Régimen propuesto:
+                directo para generar y firmar el acta final. Régimen de custodia propuesto:
                 <span class="font-semibold">{{ $recepcion->estadoColeccion }}</span>.
             </flux:callout.text>
             @if($recepcion->observaciones !== [])
@@ -262,7 +261,7 @@
                 Los siguientes ítems quedaron no conformes y curaduría los incorporará al Acta Digital
                 de Recepción.
                 @unless($conforme[1] ?? false)
-                    Si curaduría firma el acta, se propondrá su ingreso en
+                    El régimen de custodia propuesto es
                     <span class="font-semibold">cuarentena</span>.
                 @endunless
             </flux:text>

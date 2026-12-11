@@ -11,7 +11,7 @@
 <tr><td style="padding:28px 38px">
 <p style="margin:0 0 16px;line-height:1.6">{{ $nombreCurador ? $nombreCurador.',' : 'Curaduría:' }} recepción EPN constató el lote <strong>{{ $numero ?: 'de la solicitud' }}</strong>{{ $nombreReceptor ? ' (responsable: '.$nombreReceptor.')' : '.' }}</p>
 @if($conObservaciones)<p style="padding:12px 14px;background:#fff5df;border-left:4px solid #c88200">El lote fue aceptado con observaciones; revísalas antes de emitir el acta.</p>@endif
-<p style="margin:0 0 22px;line-height:1.6">Ingresa al expediente, genera el PDF oficial y fírmalo con el firmador local de HubDigital. El alta en colección permanecerá bloqueada hasta validar la firma.</p>
+<p style="margin:0 0 22px;line-height:1.6">Ingresa al expediente, genera el PDF oficial y fírmalo con el firmador local de HubDigital.</p>
 <p style="text-align:center;margin:0"><a href="{{ $url }}" style="display:inline-block;background:#19704a;color:#fff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:8px">Generar y firmar acta</a></p>
 </td></tr>
 </table></td></tr></table>

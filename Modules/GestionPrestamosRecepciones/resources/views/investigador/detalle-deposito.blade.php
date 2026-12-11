@@ -306,13 +306,11 @@
                                     </flux:text>
                                 @elseif($recepcion->actaFirmada)
                                     <flux:text class="text-text-secondary text-sm">
-                                        El acta final fue firmada y tus muestras ingresaron a la colección en estado
-                                        <span class="font-medium text-text-primary">{{ $recepcion->estadoColeccion ?? '—' }}</span>.
+                                        El acta final de recepción fue firmada.
                                     </flux:text>
                                 @else
                                     <flux:text class="text-text-secondary text-sm">
-                                        Tus muestras fueron recibidas y constatadas por EPN. Curaduría debe generar y
-                                        firmar el acta final antes de su ingreso a la colección.
+                                        Tus muestras fueron recibidas y constatadas por EPN. Curaduría debe generar y firmar el acta final.
                                     </flux:text>
                                 @endif
                             </div>

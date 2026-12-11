@@ -49,7 +49,7 @@ final class ActaRecepcionFirmadaNotification extends Notification implements \Il
             'tipo' => 'acta_recepcion_firmada',
             'solicitudId' => $this->solicitudId,
             'numero' => $this->numero,
-            'mensaje' => 'El acta de recepción de tu depósito '.($this->numero ?? '').' fue firmada y validada; el lote ya puede ingresar a la colección.',
+            'mensaje' => 'El acta de recepción de tu depósito '.($this->numero ?? '').' fue firmada y validada.',
             'url' => route('prestamos.investigador.deposito.detalle', $this->solicitudId),
             'icono' => 'shield-check',
         ];

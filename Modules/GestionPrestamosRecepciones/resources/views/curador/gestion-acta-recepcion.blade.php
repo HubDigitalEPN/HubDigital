@@ -49,7 +49,6 @@
             <flux:callout data-hub-feedback="success" variant="success" icon="shield-check">
                 <flux:callout.heading>Firma electrónica validada</flux:callout.heading>
                 <flux:callout.text>
-                    El acta habilitó el ingreso del lote a la colección en estado <strong>{{ $recepcion->estadoColeccion }}</strong>.
                     Firmante: <strong>{{ data_get($firma, 'certificado.nombre', 'certificado verificado') }}</strong>.
                     @if($actaPendienteEnvio) Pendiente de envío al depositante. @endif
                     @if($actaEnviadaEn) Envío registrado el @fechaEc($actaEnviadaEn). @endif

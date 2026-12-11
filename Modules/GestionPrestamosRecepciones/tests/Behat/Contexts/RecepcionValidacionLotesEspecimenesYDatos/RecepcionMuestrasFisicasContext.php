@@ -42,7 +42,6 @@ use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\EstadoRecepcionLote;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\EstadoSolicitudDeposito;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\ResultadoValidacionFirma;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\TipoTramite;
-use Modules\GestionPrestamosRecepciones\Infrastructure\Listeners\IngresarLoteEnColeccionListener;
 use Modules\GestionPrestamosRecepciones\Tests\Behat\Contexts\BaseContext;
 use Modules\GestionPrestamosRecepciones\Tests\Behat\Contexts\Fakes\FakeIngresoColeccionAdapter;
 use Modules\GestionPrestamosRecepciones\Tests\Behat\Contexts\Fakes\FakeNotificacionCuratoriaAdapter;
@@ -415,7 +414,7 @@ final class RecepcionMuestrasFisicasContext extends BaseContext
     {
         Assert::assertNull(
             $this->fakeIngresoColeccion->estadoColeccionDe((string) $this->solicitudEnCurso?->id()),
-            'La verificación física no puede accesionar material sin el acta final firmada'
+            'La verificación física no debe registrar especímenes en el inventario'
         );
     }
 
@@ -460,8 +459,8 @@ final class RecepcionMuestrasFisicasContext extends BaseContext
         Assert::assertSame($this->curadorId, $lote->actaGeneradaPor());
     }
 
-    #[Then('los especímenes asociados ingresan a la colección en estado :estado_coleccion')]
-    public function losEspecimenesIngresanALaColeccionEnEstado(string $estado_coleccion): void
+    #[Then('el acta firmada conserva el régimen de custodia :estado_coleccion sin altas en el inventario')]
+    public function elActaFirmadaConservaElRegimenDeCustodia(string $estado_coleccion): void
     {
         Assert::assertNull(
             $this->excepcionCapturada,
@@ -470,48 +469,18 @@ final class RecepcionMuestrasFisicasContext extends BaseContext
 
         $lote = $this->recepcionRepo->buscarPorSolicitudId($this->solicitudEnCurso->id());
         Assert::assertNotNull($lote, 'No se encontró el lote de recepción en el repositorio');
+        Assert::assertTrue($lote->actaFirmada(), 'El lote debe conservar el acta firmada');
         Assert::assertNotNull($lote->estadoColeccion(), 'El lote no registró el estado de colección de sus especímenes');
         Assert::assertTrue(
             $lote->estadoColeccion()->equals(EstadoColeccion::from($estado_coleccion)),
             "Se esperaba estado de colección '{$estado_coleccion}', se obtuvo: {$lote->estadoColeccion()->value}"
         );
 
-        // Hasta aquí solo se ha comprobado lo que el propio lote anotó. Durante mucho
-        // tiempo el escenario terminaba ahí y por eso pasó inadvertido que los
-        // especímenes no llegaban a la colección: el módulo de inventario no recibía
-        // nada. Ahora se exige el traspaso de verdad.
-        $this->entregarEventosAlListener();
-
-        $solicitudId = (string) $this->solicitudEnCurso->id();
-        $estadoIngresado = $this->fakeIngresoColeccion->estadoColeccionDe($solicitudId);
-
-        Assert::assertNotNull(
-            $estadoIngresado,
-            'El lote se dio por verificado pero nunca se pidió ingresar sus especímenes a la colección'
-        );
-        Assert::assertSame(
-            $estado_coleccion,
-            $estadoIngresado,
-            "Los especímenes ingresaron a la colección en estado '{$estadoIngresado}' y se esperaba '{$estado_coleccion}'"
-        );
-    }
-
-    /**
-     * Entrega al listener el evento del acta final firmada publicado por el caso de uso.
-     *
-     * El contexto usa un publicador falso —para poder inspeccionar los eventos— y por
-     * eso los listeners registrados en la aplicación no se disparan solos. Se invocan
-     * aquí para comprobar: recepción constatada → acta firmada → accesión.
-     */
-    private function entregarEventosAlListener(): void
-    {
-        $listener = self::$app->make(IngresarLoteEnColeccionListener::class);
-
-        foreach ($this->fakePublisher->publishedEvents() as $evento) {
-            if ($evento instanceof ActaRecepcionFirmada) {
-                $listener->handle($evento);
-            }
-        }
+        $firmas = array_values(array_filter($this->fakePublisher->publishedEvents(),
+            static fn ($evento): bool => $evento instanceof ActaRecepcionFirmada));
+        Assert::assertCount(1, $firmas);
+        self::$app->make('events')->dispatch($firmas[0]);
+        Assert::assertNull($this->fakeIngresoColeccion->estadoColeccionDe((string) $this->solicitudEnCurso->id()));
     }
 
     #[Then('se notifica al investigador la finalización exitosa de la entrega')]

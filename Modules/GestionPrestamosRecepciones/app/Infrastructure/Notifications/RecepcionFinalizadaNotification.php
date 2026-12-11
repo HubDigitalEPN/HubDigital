@@ -50,7 +50,7 @@ final class RecepcionFinalizadaNotification extends Notification implements \Ill
             'tipo' => 'recepcion_constatada',
             'solicitudId' => $this->solicitudId,
             'numero' => $this->numero,
-            'mensaje' => 'EPN recibió tu lote '.($this->numero ?? '').'. Curaduría preparará y firmará el acta antes de ingresarlo a la colección.',
+            'mensaje' => 'EPN recibió tu lote '.($this->numero ?? '').'. Curaduría preparará y firmará el acta final.',
             'url' => route('prestamos.investigador.deposito.detalle', $this->solicitudId),
             'icono' => 'check-badge',
         ];

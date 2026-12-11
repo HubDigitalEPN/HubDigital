@@ -17,8 +17,8 @@ use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\SolicitudDepositoId;
 /**
  * Aprueba la recepción de un lote que cumple todos los ítems de la lista de
  * verificación: lo deja Verificado Físicamente, fija el régimen de tenencia
- * propuesto y notifica al depositante que EPN recibió el material. Curaduría debe
- * generar y firmar el acta antes del alta en colección.
+ * propuesto y notifica al depositante que EPN recibió el material. La firma queda
+ * a cargo de curaduría.
  */
 final class AprobarRecepcionLoteHandler
 {

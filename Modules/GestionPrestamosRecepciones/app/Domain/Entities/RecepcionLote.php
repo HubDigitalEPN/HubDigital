@@ -204,8 +204,7 @@ final class RecepcionLote
 
     /**
      * Aprueba la recepción cuando el lote cumple todos los ítems de la lista de
-     * verificación. Registra el régimen de tenencia propuesto; el alta en colección
-     * queda pendiente del acta final firmada por curaduría.
+     * verificación y registra el régimen de tenencia propuesto para el acta final.
      *
      * @param  list<ItemVerificacionRecepcion>  $items
      */

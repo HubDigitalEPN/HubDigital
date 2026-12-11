@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\EstadoSolicitudDeposito;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\AlmacenamientoDepositos;
 use Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Investigador\RegistroSolicitudDeposito;
@@ -55,8 +57,8 @@ test('reanuda los pasos antiguos con siete números visibles y sin pantalla de i
         ->and($componente->get('registroNativo')['verbatimLocality'])->toBe('Quito')
         ->and($modelo->fresh()->solicitud_firmada_ruta)->toBe($modelo->solicitud_firmada_ruta);
     if ($pasoAntiguo === 8) {
-        $componente->set('declaracionAceptada', true)->call('retroceder')
-            ->assertSet('paso', 7)->assertSet('declaracionAceptada', false);
+        $componente->assertDontSee('Declaración del solicitante')
+            ->call('retroceder')->assertSet('paso', 7);
         expect($componente->instance()->pasoVisible())->toBe(6);
         $componente->call('volverAPasoCompletado', 5)->assertSet('paso', 4)
             ->call('volverAPasoCompletado', 6)->assertSet('paso', 7)
@@ -65,6 +67,17 @@ test('reanuda los pasos antiguos con siete números visibles y sin pantalla de i
         expect($modelo->fresh()->paso_actual)->toBe(7);
     }
 })->with([[6, 7, 6], [7, 7, 6], [8, 8, 7]]);
+
+test('envía el expediente firmado y con matriz desde el resumen', function (): void {
+    Notification::fake();
+    [$modelo, $usuario] = borradorWizardSinIdentidadParaPruebas();
+
+    detalleNativoWizardParaPruebas($modelo, $usuario)
+        ->call('guardarPasoCinco')->assertHasNoErrors()->assertSet('paso', 8)
+        ->call('enviarSolicitud')->assertHasNoErrors()->assertSet('paso', 9);
+
+    expect($modelo->fresh()->estado)->toBe(EstadoSolicitudDeposito::PendienteDeRevisionPorCuraduria->value);
+});
 
 test('el borrador que quedó en identidad vuelve a datos si conserva una cantidad cero', function (): void {
     [$modelo, $usuario] = borradorWizardSinIdentidadParaPruebas(6);
