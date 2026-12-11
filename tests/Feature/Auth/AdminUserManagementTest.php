@@ -62,7 +62,7 @@ test('administrator creates an internal user and sends email verification', func
     Notification::assertSentToTimes($usuario, VerifyEmail::class, 1);
 });
 
-test('user management prevents duplicates and external emails for technician accounts', function () {
+test('user management prevents duplicates and allows technician accounts with an external email', function () {
     $admin = User::factory()->administrador()->create();
     User::factory()->depositante()->create(['email' => 'existente@example.org']);
 
@@ -82,10 +82,32 @@ test('user management prevents duplicates and external emails for technician acc
         ->set('email', 'tecnico@example.org')
         ->set('rol', RolUsuario::AYUDANTE_CURADOR->value)
         ->call('crear', 'Inicial-Segura-2026!', 'Inicial-Segura-2026!')
-        ->assertHasErrors('email');
+        ->assertHasNoErrors();
+
+    $tecnico = User::query()->where('email_normalizado', 'tecnico@example.org')->sole();
 
     expect(User::query()->where('email_normalizado', 'existente@example.org')->count())->toBe(1)
-        ->and(User::query()->where('email_normalizado', 'tecnico@example.org')->exists())->toBeFalse();
+        ->and($tecnico->rolesAsignados()->all())->toBe([RolUsuario::AYUDANTE_CURADOR])
+        ->and($tecnico->hasVerifiedEmail())->toBeFalse();
+    Notification::assertSentToTimes($tecnico, VerifyEmail::class, 1);
+});
+
+test('an administrator can add Technician to an external depositor with existing profiles', function () {
+    $admin = User::factory()->administrador()->create();
+    $usuario = User::factory()->depositante()->create(['email' => 'depositante@example.org']);
+    $usuario->asignarRol(RolUsuario::CURADOR);
+
+    Livewire::actingAs($admin)->test(GestionUsuarios::class)
+        ->call('editar', $usuario->id)
+        ->set('edicionRoles', [RolUsuario::DEPOSITANTE->value, RolUsuario::CURADOR->value, RolUsuario::AYUDANTE_CURADOR->value])
+        ->call('actualizar')
+        ->assertHasNoErrors();
+
+    $usuario->refresh()->load('roles');
+    expect($usuario->rolesAsignados()->all())->toHaveCount(3)
+        ->toContain(RolUsuario::DEPOSITANTE, RolUsuario::CURADOR, RolUsuario::AYUDANTE_CURADOR)
+        ->and($usuario->rol)->toBe(RolUsuario::DEPOSITANTE)
+        ->and($usuario->hasVerifiedEmail())->toBeTrue();
 });
 
 test('administrator searches citizens and internal profiles', function () {

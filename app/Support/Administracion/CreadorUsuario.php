@@ -32,7 +32,7 @@ final class CreadorUsuario
         }
 
         if (in_array($rol, RolUsuario::rolesInternos(), true)
-            && ! ($creadoPorAdministrador && in_array($rol, [RolUsuario::CURADOR, RolUsuario::PASANTE], true))
+            && ! $creadoPorAdministrador
             && ! $this->esCorreoInstitucional($email)) {
             throw ValidationException::withMessages([
                 'email' => 'Los roles internos requieren un correo institucional autorizado.',

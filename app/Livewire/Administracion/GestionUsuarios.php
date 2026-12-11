@@ -235,17 +235,6 @@ final class GestionUsuarios extends Component
         }
 
         $rolesSeleccionados = $perfiles->only($datos['roles'])->values();
-        $internos = $rolesSeleccionados->filter(
-            fn (RolUsuario|PerfilPersonalizado $asignado): bool => in_array($asignado, RolUsuario::rolesInternos(), true),
-        );
-
-        if ($internos->contains(fn (RolUsuario $asignado): bool => ! in_array($asignado, [RolUsuario::CURADOR, RolUsuario::PASANTE], true))
-            && ! $this->esCorreoInstitucional($datos['email'])) {
-            throw ValidationException::withMessages([
-                'edicionRol' => 'Los roles internos requieren un correo institucional autorizado.',
-            ]);
-        }
-
         if ($usuario->is(auth()->user()) && ! $rolesSeleccionados->contains(RolUsuario::CURADOR)) {
             throw ValidationException::withMessages([
                 'edicionRol' => 'No puedes retirar tu propio rol de administración.',
@@ -377,17 +366,6 @@ final class GestionUsuarios extends Component
             'edicionInstitucion',
         ]);
         $this->resetValidation();
-    }
-
-    private function esCorreoInstitucional(string $email): bool
-    {
-        foreach (config('auth.internal_email_domains', []) as $dominio) {
-            if (str_ends_with(User::normalizarEmail($email), '@'.mb_strtolower((string) $dominio))) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function valorOpcional(string $valor): ?string
