@@ -37,28 +37,31 @@
             </div>
         </div>
 
+        @unless($recepcion->actaFirmada)
+            @include('gestionprestamosrecepciones::curador.acta-editor')
+        @endunless
+
         @unless($recepcion->actaEmitida)
             <flux:callout data-hub-feedback="info" variant="info" icon="document-text">
-                <flux:callout.heading>Generar documento oficial</flux:callout.heading>
-                <x-slot name="actions">
-                    <flux:button wire:click="generar" wire:loading.attr="disabled" variant="primary" icon="document-plus">
-                        Generar acta final
-                    </flux:button>
-                </x-slot>
+                <flux:callout.heading>Revisa el borrador antes de generar la versión para firma.</flux:callout.heading>
             </flux:callout>
         @elseif($recepcion->actaFirmada)
             <flux:callout data-hub-feedback="success" variant="success" icon="shield-check">
                 <flux:callout.heading>Firma electrónica validada</flux:callout.heading>
                 <flux:callout.text>
-                    El acta quedó cerrada, habilitó el ingreso del lote a la colección en estado
-                    <strong>{{ $recepcion->estadoColeccion }}</strong> y el depositante ya puede descargarla.
+                    El acta habilitó el ingreso del lote a la colección en estado <strong>{{ $recepcion->estadoColeccion }}</strong>.
                     Firmante: <strong>{{ data_get($firma, 'certificado.nombre', 'certificado verificado') }}</strong>.
+                    @if($actaPendienteEnvio) Pendiente de envío al depositante. @endif
+                    @if($actaEnviadaEn) Envío registrado el @fechaEc($actaEnviadaEn). @endif
                 </flux:callout.text>
                 <x-slot name="actions">
                     <flux:button href="{{ route('prestamos.deposito.acta-recepcion', $this->id) }}"
                         target="_blank" rel="noopener" variant="primary" icon="document-arrow-down">
                         Ver acta firmada
                     </flux:button>
+                    @if($actaPendienteEnvio)
+                        <flux:button wire:click="enviarActa" wire:confirm="¿Enviar el acta firmada al depositante?" wire:loading.attr="disabled" icon="paper-airplane">Enviar acta</flux:button>
+                    @endif
                 </x-slot>
             </flux:callout>
         @elseif(! $originalDisponible)
@@ -80,7 +83,7 @@
 
                 </div>
 
-                <div class="grid gap-6 p-5 lg:grid-cols-[1.1fr_.9fr]"
+                <div class="grid gap-6 p-5 2xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]" wire:key="firma-acta-{{ $originalReferencia }}"
                     x-data="hubDigitalFirmador({
                         documentUrl: @js(route('prestamos.deposito.acta-recepcion', $this->id)),
                         uploadUrl: @js(route('prestamos.curador.deposito.acta.firmar', $this->id)),
@@ -91,8 +94,8 @@
                         location: 'Laboratorio de Invertebrados EPN, Quito, Ecuador'
                     })">
                     <div class="min-h-0 overflow-hidden rounded-lg border border-border bg-bg-main">
-                        <iframe title="Vista previa del acta final" class="hub-document-viewer w-full"
-                            src="{{ route('prestamos.deposito.acta-recepcion', $this->id) }}"></iframe>
+                        <iframe title="Vista previa del PDF para firma" class="hub-document-viewer min-h-[65vh] w-full"
+                            src="{{ route('prestamos.deposito.acta-recepcion', ['id' => $this->id, 'version' => $originalVersion]) }}"></iframe>
                     </div>
 
                     <div class="space-y-4">
@@ -119,7 +122,7 @@
                             <span>Confirmo que revisé el documento y que el certificado seleccionado me pertenece o estoy autorizado para usarlo.</span>
                         </label>
 
-                        <flux:button x-on:click="if (!$refs.consentimiento.checked) { error = 'Debe confirmar la revisión y autorización.' } else { firmar() }"
+                        <flux:button wire:dirty.attr="disabled" wire:target="borrador" x-on:click="if (!$refs.consentimiento.checked) { error = 'Debe confirmar la revisión y autorización.' } else { firmar() }"
                             x-bind:disabled="estado === 'procesando'" variant="primary" icon="key" class="w-full">
                             <span x-show="estado !== 'procesando'">Firmar electrónicamente</span>
                             <span x-show="estado === 'procesando'">Firmando y validando…</span>

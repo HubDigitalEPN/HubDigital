@@ -109,7 +109,7 @@ final class MisDepositos extends Component
         $recepciones = $ids === []
             ? collect()
             : RecepcionLoteEloquentModel::whereIn('solicitud_deposito_id', $ids)
-                ->get(['solicitud_deposito_id', 'estado', 'acta_firmada_ruta'])
+                ->get(['solicitud_deposito_id', 'estado', 'acta_firmada_ruta', 'acta_envio_pendiente_en', 'acta_enviada_en'])
                 ->keyBy('solicitud_deposito_id');
 
         return view('gestionprestamosrecepciones::investigador.mis-depositos', compact(

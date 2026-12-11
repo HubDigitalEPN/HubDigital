@@ -6,7 +6,9 @@ namespace Modules\GestionPrestamosRecepciones\Infrastructure\Services;
 
 use App\Enums\RolUsuario;
 use App\Models\User;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\IniciarRecepcionLote\IniciarRecepcionLoteHandler;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\IniciarRecepcionLote\IniciarRecepcionLoteInput;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\EstadoEntregaNotification;
@@ -14,25 +16,23 @@ use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\Solici
 
 final class RecepcionQrDeposito
 {
-    public function decidir(string $id, string $codigo, User $tecnico, bool $aprobar, string $motivo = ''): void
+    public function decidir(string $id, string $codigo, User $tecnico, bool $aprobar, string $motivo = '', ?int $frascos = null): void
     {
         abort_unless(app(\App\Support\AccesoMenu::class)->permite('prestamos.receptor.depositos', 'recibir', $tecnico), 403);
-        DB::transaction(function () use ($id, $codigo, $tecnico, $aprobar, $motivo): void {
+        DB::transaction(function () use ($id, $codigo, $tecnico, $aprobar, $motivo, $frascos): void {
             $solicitud = Solicitud::lockForUpdate()->findOrFail($id);
             abort_unless(hash_equals((string) $solicitud->codigo_qr, $codigo), 403);
             abort_unless($solicitud->estado === 'Aprobada Documentalmente', 409, 'La aprobación documental de este ingreso no está vigente.');
             abort_if($solicitud->recepcion_qr_rechazada_en, 409, 'La recepción fue rechazada.');
-            if ($solicitud->recepcion_qr_en) {
+            $reentrega = $solicitud->flujoIngreso()->puedeRecibirNuevaEntrega();
+            if ($solicitud->recepcion_qr_en && ! ($reentrega && $aprobar)) {
                 abort_unless($aprobar, 409, 'El material ya fue recibido.');
 
                 return;
             }
-            abort_unless($solicitud->flujoIngreso()->puedeRecibir(), 409, 'El expediente no admite una nueva recepción.');
-            abort_if(DB::table('recepciones.recepcion_lotes')->where('solicitud_deposito_id', $id)->exists(), 409, 'Este lote ya tiene una recepción registrada. Consulta su expediente.');
+            abort_unless($solicitud->flujoIngreso()->puedeRecibir() || $reentrega, 409, 'El expediente no admite una nueva recepción.');
             if ($aprobar) {
-                app(IniciarRecepcionLoteHandler::class)(new IniciarRecepcionLoteInput($id, (string) $tecnico->id, desdeQr: true));
-                $solicitud->forceFill(['recepcion_qr_en' => now(), 'recepcion_qr_por' => $tecnico->id])->save();
-                $solicitud->registrarEventoEntrega('recibida', (string) $tecnico->id, trim($motivo));
+                $this->recibir($solicitud, $tecnico, $frascos, trim($motivo), $reentrega);
             } else {
                 $motivo = trim($motivo);
                 if ($motivo === '' || mb_strlen($motivo) > 3000) {
@@ -46,6 +46,41 @@ final class RecepcionQrDeposito
                 User::find($solicitud->investigador_id)?->notify(new EstadoEntregaNotification($id, 'Entrega no recibida', $motivo));
             }
         });
+    }
+
+    private function recibir(Solicitud $solicitud, User $tecnico, ?int $frascos, string $observacion, bool $reentrega): void
+    {
+        $previstos = $solicitud->entrega_frascos;
+        if (($previstos !== null && $frascos === null) || ($frascos !== null && ($frascos < 1 || $frascos > 100000))) {
+            throw ValidationException::withMessages(['frascosRecibidos' => 'Indica cuántos frascos recibiste.']);
+        }
+        $diferencia = $previstos !== null && $frascos !== $previstos;
+        if (($diferencia && $observacion === '') || mb_strlen($observacion) > 3000) {
+            throw ValidationException::withMessages(['observacionRecepcion' => 'Describe la diferencia en una observación de hasta 3000 caracteres.']);
+        }
+        if (! $reentrega) {
+            app(IniciarRecepcionLoteHandler::class)(new IniciarRecepcionLoteInput($solicitud->id, (string) $tecnico->id, desdeQr: true));
+        }
+
+        $solicitud->update([
+            'recepcion_qr_en' => now(),
+            'recepcion_qr_por' => $tecnico->id,
+            'entrega_frascos_recibidos' => $frascos,
+        ]);
+        $titulo = $diferencia ? 'Entrega recibida con diferencia de frascos' : 'Entrega recibida';
+        $solicitud->registrarEventoEntrega($diferencia ? 'recibida_parcial' : 'recibida', (string) $tecnico->id, $observacion, [
+            'frascos_previstos' => $previstos,
+            'frascos_recibidos' => $frascos,
+        ]);
+        $resumen = match (true) {
+            $frascos === null => 'Recepción física del expediente '.$solicitud->numero.'.',
+            $previstos === null => 'Frascos recibidos: '.$frascos.'.',
+            default => 'Frascos recibidos: '.$frascos.' de '.$previstos.' previstos.',
+        };
+        $detalle = trim($resumen.' '.$observacion);
+        User::find($solicitud->investigador_id)?->notify(new EstadoEntregaNotification($solicitud->id, $titulo, $detalle));
+        Notification::send(User::whereHas('roles', fn ($roles) => $roles->whereIn('rol', RolUsuario::codigosPersistidos(RolUsuario::CURADOR)))->get(),
+            new EstadoEntregaNotification($solicitud->id, $titulo, $detalle, 'prestamos.curador.deposito.revisar'));
     }
 
     public function autorizarNuevoIntento(string $id, User $curador, string $motivo): void

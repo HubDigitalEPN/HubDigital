@@ -97,7 +97,7 @@ final class SubirActaRecepcionFirmadaHandler
 
         // Avisar al depositante que el acta firmada ya está disponible para descargar.
         $solicitud = $this->solicitudRepo->buscarPorId($solicitudId);
-        if ($solicitud !== null) {
+        if ($input->enviarAutomaticamente && $solicitud !== null) {
             try {
                 $this->notificacionInvestigador->notificarActaRecepcionDisponible(
                     solicitudId: $input->solicitudId,

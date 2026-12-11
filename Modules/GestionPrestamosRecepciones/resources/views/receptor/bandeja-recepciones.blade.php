@@ -4,17 +4,23 @@
 
     </div>
 
-    <section class="rounded-xl border border-border bg-surface p-4 shadow-sm">
+    <section class="rounded-xl border border-border bg-surface p-4 shadow-sm" x-data="hubEscanerIngreso">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
                 <h2 class="font-display text-lg font-semibold text-blue-navy">Ingreso de ventanilla</h2>
 
             </div>
-            <form wire:submit="abrirPorCodigo" class="flex w-full gap-2 lg:w-[28rem]">
-                <flux:input wire:model="codigoQr" class="flex-1" icon="qr-code" placeholder="LOTE-ABC123" aria-label="Código QR del lote" autocomplete="off" />
+            <form wire:submit="abrirPorCodigo" class="grid w-full gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] lg:w-[36rem]">
+                <flux:input wire:model="codigoQr" icon="qr-code" placeholder="LOTE-ABC123" aria-label="Código QR del lote" autocomplete="off" />
+                <flux:button type="button" icon="camera" x-on:click="iniciar" x-bind:disabled="activo">Escanear QR</flux:button>
                 <flux:button type="submit" variant="primary" icon="arrow-right">Abrir</flux:button>
             </form>
         </div>
+        <div x-show="activo" x-cloak class="mt-4 space-y-3">
+            <video x-ref="camara" autoplay muted playsinline aria-label="Cámara para escanear el QR" class="mx-auto max-h-72 w-full rounded-lg bg-slate-900 object-contain"></video>
+            <flux:button type="button" x-on:click="cerrar">Cerrar cámara</flux:button>
+        </div>
+        <p x-show="mensaje" x-text="mensaje" class="mt-2 text-sm text-text-secondary" role="status" x-cloak></p>
         <flux:error name="codigoQr" class="mt-2" />
     </section>
 
@@ -49,7 +55,7 @@
                         <span class="font-mono text-xs text-text-secondary">{{ $solicitud->numero }}</span>
                         <flux:badge size="sm" color="sky">{{ $solicitud->tipo_tramite }}</flux:badge>
                         @if($solicitud->entrega_programada_para)
-                            <flux:badge size="sm" color="indigo" icon="calendar-days">Entrega anunciada</flux:badge>
+                            <flux:badge size="sm" color="indigo" icon="calendar-days">{{ $solicitud->flujoIngreso()->etiquetaEntrega() }}</flux:badge>
                         @endif
                         @if($solicitud->recepcion_qr_en)
                             <x-gestionprestamosrecepciones::deposito-status-badge :estado="$solicitud->estadoPresentacion()" />
@@ -63,8 +69,8 @@
                     <p class="mt-1 text-xs text-text-secondary">Lote {{ $solicitud->codigo_qr }} Â· {{ $solicitud->grupo_animal ?? 'Grupo por confirmar' }}@if($solicitud->entrega_programada_para) · Prevista: @fechaEc($solicitud->entrega_programada_para, 'd/m H:i')@endif</p>
                 </div>
                 <flux:button class="mt-3 w-full sm:mt-0 sm:w-auto" variant="primary" icon="clipboard-document-check" wire:navigate
-                    href="{{ $solicitud->recepcion_qr_en ? route('depositos.ingreso.contenido', $solicitud->id) : route('prestamos.lote.resolver', $solicitud->codigo_qr) }}">
-                    {{ $solicitud->contenido_validado_en ? 'Recibida y validada' : ($solicitud->recepcion_qr_en ? 'Registrar y validar contenido' : ($recepcion ? 'Ver recepción' : 'Validar ingreso')) }}
+                    href="{{ $solicitud->recepcion_qr_en && ! $solicitud->flujoIngreso()->puedeRecibirNuevaEntrega() ? route('depositos.ingreso.contenido', $solicitud->id) : route('prestamos.lote.resolver', $solicitud->codigo_qr) }}">
+                    {{ $solicitud->flujoIngreso()->puedeRecibirNuevaEntrega() ? 'Abrir nueva entrega' : ($solicitud->contenido_validado_en ? 'Recibida y validada' : ($solicitud->recepcion_qr_en ? 'Registrar y validar contenido' : ($recepcion ? 'Ver recepción' : 'Validar ingreso'))) }}
                 </flux:button>
             </div>
         @empty

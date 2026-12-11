@@ -30,6 +30,23 @@ enum RolUsuario: string
         return [self::CURADOR, self::AYUDANTE_CURADOR, self::PASANTE];
     }
 
+    /** Códigos canónicos y alias presentes en bases restauradas. */
+    public static function codigosPersistidos(self ...$roles): array
+    {
+        $codigos = [];
+        foreach ($roles as $rol) {
+            $codigos[] = $rol->value;
+            array_push($codigos, ...match ($rol) {
+                self::CURADOR => ['ADMIN'],
+                self::AYUDANTE_CURADOR => ['TECNICO', 'RECEPTOR'],
+                self::DEPOSITANTE => ['PRESTAMISTA'],
+                self::PASANTE => [],
+            });
+        }
+
+        return $codigos;
+    }
+
     /**
      * Nombre legible por humanos del rol (para la interfaz).
      */

@@ -81,6 +81,14 @@ final class MenuLateral
 
         foreach (DB::table('usuarios.menu_lateral')->orderBy('created_at')->orderBy('clave')->pluck('configuracion', 'clave') as $clave => $json) {
             $configuracion = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+            $ruta = $configuracion['ruta'] ?? null;
+            if (in_array($ruta, ['admin.botones', 'admin.menu-lateral'], true)) {
+                continue;
+            }
+            if ($ruta === 'admin.usuarios') {
+                $configuracion['ruta'] = 'admin.accesos';
+                $configuracion['texto'] = 'Usuarios, roles y accesos';
+            }
             if ($configuracion['eliminada'] ?? false) {
                 unset($opciones[$clave]);
             } else {
@@ -112,6 +120,9 @@ final class MenuLateral
                 continue;
             }
             if ($ruta !== null) {
+                if (app(PermisosPantalla::class)->modo($ruta, $rol->value) === 'oculto') {
+                    continue;
+                }
                 if (!isset($destinos[$ruta])
                     || (!($opcion['todosLosPerfiles'] ?? false) && !in_array($rol->value, $opcion['roles'], true))) {
                     continue;

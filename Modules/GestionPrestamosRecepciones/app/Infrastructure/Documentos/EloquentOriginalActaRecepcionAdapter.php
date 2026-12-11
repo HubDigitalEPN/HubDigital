@@ -16,32 +16,35 @@ final class EloquentOriginalActaRecepcionAdapter implements OriginalActaRecepcio
 {
     public function __construct(private readonly AlmacenamientoDepositos $almacenamiento, private readonly GeneradorActaRecepcionPort $generador) {}
 
-    public function materializar(string $solicitudId, string $actorId, ConsultarDetalleRecepcionOutput $recepcion, bool $reemitir = false, ?int $versionEsperada = null): array
+    public function materializar(string $solicitudId, string $actorId, ConsultarDetalleRecepcionOutput $recepcion, bool $reemitir = false, ?int $versionEsperada = null, ?array $borrador = null): array
     {
-        $actual = RecepcionLoteEloquentModel::query()->where('solicitud_deposito_id', $solicitudId)->firstOrFail();
-        if (! $reemitir && $actual->acta_original_referencia !== null) return $this->sinContenido($this->obtenerVerificado($solicitudId));
-        if ($reemitir && ($versionEsperada === null || $actual->acta_firmada_ruta !== null)) throw new \DomainException('No es posible reemitir el original solicitado.');
-
         $referencia = (string) Str::uuid();
         $ruta = "actas/recepcion/original/{$solicitudId}/{$referencia}.pdf";
-        $contenido = $this->generador->generar($recepcion);
-        $sha256 = hash('sha256', $contenido);
-        $this->almacenamiento->guardarContenido($ruta, $contenido, 'application/pdf');
+        $archivoCreado = false;
         try {
-            $resultado = DB::transaction(function () use ($solicitudId, $actorId, $reemitir, $versionEsperada, $referencia, $ruta, $sha256): array {
+            return DB::transaction(function () use ($solicitudId, $actorId, $recepcion, $reemitir, $versionEsperada, $borrador, $referencia, $ruta, &$archivoCreado): array {
                 $lote = RecepcionLoteEloquentModel::query()->where('solicitud_deposito_id', $solicitudId)->lockForUpdate()->firstOrFail();
-                if (! $reemitir && $lote->acta_original_referencia !== null) return $this->sinContenido($this->obtenerVerificado($solicitudId));
-                if ($reemitir && ((int) $lote->acta_original_version !== $versionEsperada || $lote->acta_firmada_ruta !== null)) throw new \DomainException('El original cambió antes de la reemisión.');
+                if ($lote->acta_firmada_ruta !== null || (($reemitir || $borrador !== null) && (int) $lote->acta_original_version !== $versionEsperada)) {
+                    throw new \DomainException('El acta cambió o se firmó. Recarga el expediente antes de editar.');
+                }
+                if (! $reemitir && $lote->acta_original_referencia !== null && ($borrador === null || $lote->acta_borrador == $borrador)) {
+                    return $this->sinContenido($this->obtenerVerificado($solicitudId));
+                }
+                if ($borrador !== null) {
+                    $lote->forceFill(['acta_borrador' => $borrador])->save();
+                }
+                $contenido = $this->generador->generar($recepcion);
+                $sha256 = hash('sha256', $contenido);
+                $archivoCreado = true;
+                $this->almacenamiento->guardarContenido($ruta, $contenido, 'application/pdf');
                 $historial = $lote->acta_original_historial ?? [];
-                if ($lote->acta_original_referencia !== null) $historial[] = ['referencia' => $lote->acta_original_referencia, 'ruta' => $lote->acta_original_ruta, 'sha256' => $lote->acta_original_sha256, 'version' => (int) $lote->acta_original_version, 'reemplazada_en' => now()->toIso8601String(), 'reemplazada_por' => $actorId, 'motivo' => 'reemitida por indisponibilidad del original'];
+                if ($lote->acta_original_referencia !== null) $historial[] = ['referencia' => $lote->acta_original_referencia, 'ruta' => $lote->acta_original_ruta, 'sha256' => $lote->acta_original_sha256, 'version' => (int) $lote->acta_original_version, 'reemplazada_en' => now()->toIso8601String(), 'reemplazada_por' => $actorId, 'motivo' => $borrador === null ? 'reemitida por indisponibilidad del original' : 'borrador editado por Curaduría'];
                 $version = max(0, (int) $lote->acta_original_version) + 1;
                 $lote->forceFill(['acta_original_referencia' => $referencia, 'acta_original_ruta' => $ruta, 'acta_original_sha256' => $sha256, 'acta_original_version' => $version, 'acta_original_materializada_en' => now(), 'acta_original_historial' => $historial])->save();
                 return compact('referencia', 'ruta', 'sha256', 'version');
             });
-            if ($resultado['referencia'] !== $referencia) $this->almacenamiento->eliminar($ruta);
-            return $resultado;
         } catch (\Throwable $exception) {
-            if (! $this->estaReferenciado($solicitudId, $ruta)) $this->almacenamiento->eliminar($ruta);
+            if ($archivoCreado && ! $this->estaReferenciado($solicitudId, $ruta)) $this->almacenamiento->eliminar($ruta);
             throw $exception;
         }
     }

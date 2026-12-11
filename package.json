@@ -13,6 +13,7 @@
         "concurrently": "^9.0.1",
         "d3-octree": "1.1.0",
         "echarts": "6.1.0",
+        "jsqr": "1.4.0",
         "laravel-vite-plugin": "^3.0.0",
         "leaflet": "^1.9.4",
         "phylotree": "2.6.0",

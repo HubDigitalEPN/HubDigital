@@ -17,7 +17,7 @@
                     @foreach($roles as $rol)<td class="p-3 align-top">
                         @if($rol === \App\Enums\RolUsuario::CURADOR)
                             <span class="text-text-secondary">Acceso completo</span>
-                        @elseif(in_array($rol->value, $boton['elegibles'], true))
+                        @elseif(\App\Support\BotonesSistema::elegible($clave, $rol))
                             @foreach(['ver' => 'Ver', 'usar' => 'Usar'] as $accion => $etiqueta)
                                 <label class="flex min-h-11 items-center gap-2"><input type="checkbox" wire:model="permisos.{{ str_replace('.', '_', $clave) }}.{{ $rol->value }}.{{ $accion }}" aria-label="{{ $etiqueta }} {{ $boton['nombre'] }}: {{ $rol->etiqueta() }}" @disabled(!auth()->user()->esAdministrador()) class="size-4 rounded border-border text-science-blue" />{{ $etiqueta }}</label>
                             @endforeach

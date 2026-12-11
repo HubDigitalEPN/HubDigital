@@ -131,7 +131,8 @@
         </nav>
     </header>
 
-    <main id="contenido-principal" class="flex-1">
+    @php($accesosPantalla = app(\App\Support\PermisosPantalla::class)->contexto())
+    <main id="contenido-principal" class="flex-1" data-accesos-pantalla="{{ $accesosPantalla['ruta'] }}" data-accesos-modos="{{ $accesosPantalla['modos'] }}">
         {{ $slot }}
     </main>
 

@@ -288,7 +288,7 @@ final class GestionUsuarios extends Component
         abort_if($usuario->is(auth()->user()) || ($usuario->esAdministrador() && !auth()->user()->esAdministrador()), 403);
 
         if ($usuario->esAdministrador() && User::query()
-            ->whereHas('roles', fn ($roles) => $roles->where('rol', RolUsuario::CURADOR->value))
+            ->whereHas('roles', fn ($roles) => $roles->whereIn('rol', RolUsuario::codigosPersistidos(RolUsuario::CURADOR)))
             ->count() <= 1) {
             throw ValidationException::withMessages([
                 'usuarioPorEliminar' => 'Debe existir al menos otra cuenta administradora.',
@@ -358,7 +358,7 @@ final class GestionUsuarios extends Component
             auth()->check() && User::query()
                 ->whereKey(auth()->id())
                 ->whereNotNull('email_verified_at')
-                ->whereHas('roles', fn ($roles) => $roles->where('rol', RolUsuario::CURADOR->value))
+                ->whereHas('roles', fn ($roles) => $roles->whereIn('rol', RolUsuario::codigosPersistidos(RolUsuario::CURADOR)))
                 ->exists(),
             403,
         );

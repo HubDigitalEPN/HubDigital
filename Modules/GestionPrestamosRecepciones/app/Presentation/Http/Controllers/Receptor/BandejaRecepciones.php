@@ -36,7 +36,20 @@ final class BandejaRecepciones extends Component
      */
     public function abrirPorCodigo(): mixed
     {
-        $codigo = mb_strtoupper(trim($this->codigoQr));
+        $lectura = trim($this->codigoQr);
+        $ruta = parse_url($lectura, PHP_URL_PATH);
+        if (is_string($ruta) && preg_match('~^/depositos/ingreso/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})/validar/(LOTE-[A-Z0-9]{6})$~iD', $ruta, $qr)) {
+            $solicitud = SolicitudDepositoEloquentModel::query()
+                ->whereKey($qr[1])->where('codigo_qr', strtoupper($qr[2]))
+                ->where('estado', EstadoSolicitudDeposito::AprobadaDocumentalmente->value)->first();
+            if ($solicitud === null) {
+                $this->addError('codigoQr', 'El QR no corresponde a un lote aprobado.');
+
+                return null;
+            }
+            $lectura = $solicitud->codigo_qr;
+        }
+        $codigo = mb_strtoupper($lectura);
         $this->codigoQr = $codigo;
         $this->validate([
             'codigoQr' => ['required', 'regex:/^LOTE-[A-Z0-9]{6}$/'],

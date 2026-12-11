@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Curador;
 
+use App\Enums\RolUsuario;
+use App\Models\User;
 use App\Support\AccesoMenu;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -13,6 +16,7 @@ use Livewire\Component;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\AprobarRecepcionLote\AprobarRecepcionLoteHandler;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\AprobarRecepcionLote\AprobarRecepcionLoteInput;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\ItemVerificacionRecepcion;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\EstadoEntregaNotification;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel as Solicitud;
 
 #[Layout('layouts.app', params: ['title' => 'Registro del contenido recibido'])]
@@ -82,6 +86,11 @@ final class ContenidoRecepcion extends Component
                 $ultima = $this->ultimaDiscrepancia($solicitud);
                 if (($ultima['actor_id'] ?? null) !== $receptorId || ($ultima['motivo'] ?? null) !== $datos['observacion']) {
                     $solicitud->registrarEventoEntrega(self::DECISION_DISCREPANCIA, $receptorId, $datos['observacion']);
+                    User::find($solicitud->investigador_id)?->notify(new EstadoEntregaNotification(
+                        $this->id, 'Discrepancia de contenido', $datos['observacion'].' Puedes proponer otra fecha de entrega en el expediente.',
+                    ));
+                    Notification::send(User::whereHas('roles', fn ($roles) => $roles->whereIn('rol', RolUsuario::codigosPersistidos(RolUsuario::CURADOR)))->get(),
+                        new EstadoEntregaNotification($this->id, 'Discrepancia de contenido', $datos['observacion'], 'prestamos.curador.deposito.revisar'));
                 }
 
                 return;
@@ -100,6 +109,10 @@ final class ContenidoRecepcion extends Component
 
     private function ultimaDiscrepancia(Solicitud $solicitud): ?array
     {
+        if (! $solicitud->flujoIngreso()->discrepaContenido()) {
+            return null;
+        }
+
         return collect($solicitud->historial_entregas)
             ->last(fn (array $evento): bool => $evento['decision'] === self::DECISION_DISCREPANCIA);
     }

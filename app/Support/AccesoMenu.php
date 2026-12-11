@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Models\User;
+use App\Enums\RolUsuario;
 use Illuminate\Support\Facades\Route;
 use Livewire\Component;
 
@@ -24,24 +25,42 @@ final class AccesoMenu
             return false;
         }
 
-        if ($this->tieneAccesoDelSistema($ruta, $usuario)) {
+        $rol = $usuario->rolActivo();
+        $reglas = app(PermisosPantalla::class);
+        if ($reglas->administracion($ruta)) {
+            return $rol === RolUsuario::CURADOR;
+        }
+        $modo = $reglas->modo($ruta, $rol->value);
+        if ($modo === 'oculto' || ($modo === 'consulta' && $accion !== null)) {
+            return false;
+        }
+        $modoAccion = $accion === null ? null : $reglas->modo($ruta, $rol->value, 'funcion:'.$accion);
+        if (in_array($modoAccion, ['oculto', 'consulta'], true)) {
+            return false;
+        }
+        if ($usuario->tieneRol($rol) && (($accion === null && $modo !== null) || $modoAccion === 'uso')) {
             return true;
         }
 
-        $rol = $usuario->rolActivo();
+        if ($this->tieneAccesoDelSistema($ruta, $usuario)) {
+            return true;
+        }
 
         return $usuario->tieneRol($rol) && $this->menu->accesoDelegado($ruta, $rol, $accion);
     }
 
     public function permiteRuta(string $ruta, User $usuario): bool
     {
+        if ($this->permite($ruta, usuario: $usuario)) {
+            return true;
+        }
         foreach (config('permisos-menu', []) as $pantalla => $alcance) {
             if (array_key_exists($ruta, $alcance['rutas'] ?? [])) {
                 return $this->permite($pantalla, $alcance['rutas'][$ruta], $usuario);
             }
         }
 
-        return $this->permite($ruta, usuario: $usuario);
+        return false;
     }
 
     public function autorizarLlamada(Component $componente, string $metodo): void
@@ -71,6 +90,14 @@ final class AccesoMenu
             if ($this->tieneAccesoDelSistema($ruta, $usuario)) {
                 return;
             }
+            if ($tipo === 'metodos') {
+                $rol = $usuario->rolActivo()->value;
+                $reglas = app(PermisosPantalla::class);
+                if ($reglas->modo($ruta, $rol, 'metodo:'.$valor) === 'uso'
+                    || collect($reglas->reglas($ruta, $rol))->contains(fn ($regla) => $regla->metodo === $valor && $regla->modo === 'uso')) {
+                    return;
+                }
+            }
 
             $alcance = $configuraciones[$ruta];
             if ($this->incluye($alcance['consulta'][$tipo] ?? [], $valor)) {
@@ -93,6 +120,9 @@ final class AccesoMenu
 
     private function tieneAccesoDelSistema(string $ruta, User $usuario): bool
     {
+        if (app(PermisosPantalla::class)->administracion($ruta)) {
+            return $usuario->rolActivo() === RolUsuario::CURADOR;
+        }
         $destino = $this->menu->definiciones()[$ruta] ?? null;
 
         return $destino !== null && ($usuario->esAdministrador() || $usuario->tieneAlgunRol(...$destino['roles']));

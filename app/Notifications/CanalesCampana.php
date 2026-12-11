@@ -17,7 +17,9 @@ trait CanalesCampana
 
     protected function canalesCampana(object $destinatario, array $canales = ['mail', 'database']): array
     {
-        $this->afterCommit();
+        if ($this->afterCommit !== false) {
+            $this->afterCommit();
+        }
         // Conserva el reenvío específico soloCorreo sin duplicar otros canales.
         $campana = in_array('database', $canales, true);
         if (! $campana && ! in_array(WebPushChannel::class, $canales, true)) return $canales;

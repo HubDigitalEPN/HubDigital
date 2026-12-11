@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers;
 
 use Illuminate\Http\Response;
+use App\Enums\RolUsuario;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionHandler;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionInput;
 use Modules\GestionPrestamosRecepciones\Application\Ports\OriginalActaRecepcionPort;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\AlmacenamientoDepositos;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\RecepcionLoteEloquentModel;
 
 /** Entrega el acta final al depositante y la version por firmar al curador. */
 final class DescargarActaRecepcion
@@ -24,13 +26,15 @@ final class DescargarActaRecepcion
         abort_unless($recepcion->actaEmitida, 404);
 
         $user = auth()->user();
-        $esCurador = $user?->esCurador() ?? false;
+        $esCurador = $user?->rolActivo() === RolUsuario::CURADOR;
         $esDueno = $recepcion->investigadorId === (string) $user?->id;
         abort_unless($esCurador || $esDueno, 403);
 
         $filename = 'Acta-recepcion-'.$recepcion->numeroSolicitud.'.pdf';
         if ($recepcion->actaFirmada && $recepcion->actaFirmadaRuta !== null
             && $almacenamiento->existe($recepcion->actaFirmadaRuta)) {
+            abort_unless($esCurador || RecepcionLoteEloquentModel::query()->where('solicitud_deposito_id', $id)
+                ->first()?->actaDisponibleParaDepositante(), 404);
             return response($almacenamiento->obtener($recepcion->actaFirmadaRuta), 200, [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => (request()->boolean('descargar') ? 'attachment' : 'inline').'; filename="'.$filename.'"',

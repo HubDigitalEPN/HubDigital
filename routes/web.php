@@ -8,7 +8,7 @@ use App\Livewire\ActivarRol;
 use App\Livewire\Administracion\ContenidosTextos;
 use App\Livewire\Administracion\ConfiguracionSistema;
 use App\Livewire\Administracion\ConfiguracionExpediente;
-use App\Livewire\Administracion\GestionUsuarios;
+use App\Livewire\Administracion\GestionAccesos;
 use App\Livewire\Administracion\TablasCatalogos;
 use App\Livewire\Administracion\TablasCatalogosDatos;
 use App\Livewire\Dashboard;
@@ -40,12 +40,14 @@ Route::middleware(['guest', 'throttle:10,1'])->group(function (): void {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
     Route::get('/roles/activar/{rol}', ActivarRol::class)->name('roles.activar');
-    Route::get('/administracion/usuarios', GestionUsuarios::class)
+    Route::get('/administracion/accesos', GestionAccesos::class)
+        ->middleware('role:admin')->name('admin.accesos');
+    Route::get('/administracion/usuarios', GestionAccesos::class)
         ->middleware('role:admin')
         ->name('admin.usuarios');
-    Route::get('/administracion/botones', \App\Livewire\Administracion\GestionBotones::class)
+    Route::get('/administracion/botones', GestionAccesos::class)
         ->middleware('role:admin')->name('admin.botones');
-    Route::get('/administracion/menu-lateral', \App\Livewire\Administracion\GestionMenuLateral::class)
+    Route::get('/administracion/menu-lateral', GestionAccesos::class)
         ->middleware('role:admin')->name('admin.menu-lateral');
     Route::get('/administracion/mensajes', \App\Livewire\Administracion\GestionMensajesSistema::class)
         ->middleware('role:admin')->name('admin.mensajes');

@@ -9,11 +9,18 @@ import './portal-theme';
 import { bootNotifications } from './hub-notifications';
 import { bootManualPasswords } from './manual-password';
 import { bootAuthForms } from './auth-forms';
+import { crearEscanerIngreso } from './escaner-ingreso';
+import { crearInspectorAccesos, iniciarPermisosPantalla } from './accesos-pantalla';
 
 window.hubDigitalLov = crearLov;
 bootNotifications(Livewire);
 bootManualPasswords();
 bootAuthForms(Livewire);
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('hubEscanerIngreso', crearEscanerIngreso);
+    window.Alpine.data('hubInspectorAccesos', crearInspectorAccesos);
+}, { once: true });
+iniciarPermisosPantalla();
 
 // El mapa, los gráficos y el explorador no participan en la portada ni en el
 // acceso. Cargarlos antes de Alpine sólo en las rutas que los necesitan.

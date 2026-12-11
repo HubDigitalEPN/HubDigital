@@ -93,7 +93,7 @@
                 @endif
 
                 {{-- Código QR del lote (solicitud aprobada) --}}
-                @if($deposito->flujoIngreso()->puedeRecibir())
+                @if($deposito->flujoIngreso()->puedeCoordinarEntrega())
                     <div class="rounded-lg border border-success/40 bg-success/5 shadow-sm overflow-visible">
                         <div class="px-5 py-4 border-b border-success/30 flex items-center gap-3">
                             <div class="flex h-8 w-8 items-center justify-center rounded-full bg-success text-white shrink-0">
@@ -144,19 +144,26 @@
                                 <div>
                                     <h2 id="entrega-fisica" class="font-display text-lg font-semibold text-blue-navy">Entrega física a la EPN</h2>
                                     @if($deposito->entrega_programada_para)
-                                        <p class="mt-1 text-sm text-text-secondary">Entrega anunciada para <strong class="text-text-primary">@fechaEc($deposito->entrega_programada_para, 'd/m/Y H:i')</strong>. Recepción EPN ya puede preparar la constatación.</p>
+                                        <p class="mt-1 text-sm text-text-secondary">{{ $deposito->flujoIngreso()->etiquetaEntrega() }} para <strong class="text-text-primary">@fechaEc($deposito->entrega_programada_para, 'd/m/Y H:i')</strong> (hora de Ecuador).</p>
+                                        @if($deposito->entrega_frascos)<p class="mt-1 text-sm">Frascos previstos: {{ $deposito->entrega_frascos }}</p>@endif
                                         @if($deposito->entrega_nota)<p class="mt-1 text-sm text-text-secondary">Nota para recepción: {{ $deposito->entrega_nota }}</p>@endif
                                     @else
 
                                     @endif
                                 </div>
                             </div>
-                            <flux:button wire:click="$toggle('mostrarEntrega')" variant="primary" icon="calendar-days" class="w-full sm:w-auto">{{ $deposito->entrega_programada_para ? 'Actualizar entrega' : 'Anunciar entrega' }}</flux:button>
+                            <div class="flex flex-col gap-2 sm:items-end">
+                                @if($deposito->entrega_estado === 'alternativa')
+                                    <flux:button wire:click="confirmarAlternativa" variant="primary" wire:loading.attr="disabled">Confirmar fecha propuesta</flux:button>
+                                @endif
+                                <flux:button wire:click="$toggle('mostrarEntrega')" icon="calendar-days" class="w-full sm:w-auto">{{ $deposito->flujoIngreso()->discrepaContenido() ? 'Proponer nueva entrega' : ($deposito->entrega_programada_para ? 'Proponer otra fecha' : 'Anunciar entrega') }}</flux:button>
+                            </div>
                         </div>
                         @if($mostrarEntrega)
-                            <form wire:submit="anunciarEntrega" class="mt-5 grid gap-4 border-t border-science-blue/20 pt-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] md:items-end">
+                            <form wire:submit="anunciarEntrega" class="mt-5 grid gap-4 border-t border-science-blue/20 pt-5 md:grid-cols-2 md:items-end">
                                 <flux:field><flux:label>Fecha y hora prevista</flux:label><input type="datetime-local" wire:model="entregaProgramadaPara" min="{{ now(\Modules\GestionPrestamosRecepciones\Presentation\Support\FechaEcuador::ZONA)->format('Y-m-d\\TH:i') }}" class="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm" required /><flux:error name="entregaProgramadaPara" /></flux:field>
-                                <flux:textarea wire:model="entregaNota" rows="2" label="Nota para Recepción EPN (opcional)" placeholder="Número de cajas, material delicado o particularidades de traslado." />
+                                <flux:input wire:model="entregaFrascos" type="number" min="1" max="100000" required label="Número de frascos" description="Cantidad de frascos de vidrio que entregarás." />
+                                <flux:textarea wire:model="entregaNota" rows="2" maxlength="500" label="Nota para Recepción EPN (opcional)" placeholder="Material delicado o particularidades de traslado." />
                                 <flux:button type="submit" variant="primary" icon="paper-airplane" wire:loading.attr="disabled">Enviar aviso</flux:button>
                             </form>
                         @endif
@@ -278,7 +285,14 @@
                                 </div>
 
                                 @if($recepcion->estadoRecepcion === 'En Verificación')
-                                    <flux:text class="text-text-secondary text-sm">El responsable de recepción EPN está constatando físicamente tus muestras.</flux:text>
+                                    @if($deposito->flujoIngreso()->discrepaContenido())
+                                        @php
+                                            $discrepancia = collect($deposito->historial_entregas)->last(fn ($evento) => $evento['decision'] === 'discrepancia_de_contenido');
+                                        @endphp
+                                        <flux:text class="text-warning text-sm">Discrepancia de contenido: {{ $discrepancia['motivo'] }}</flux:text>
+                                    @else
+                                        <flux:text class="text-text-secondary text-sm">Recepción EPN registró la entrega. El contenido está pendiente de revisión técnica.</flux:text>
+                                    @endif
                                 @elseif($recepcion->estadoRecepcion === 'Recepción Suspendida')
                                     <flux:text class="text-text-secondary text-sm">
                                         Anomalía: <span class="font-medium text-text-primary">{{ $recepcion->motivoFallo }}</span>.
@@ -304,6 +318,15 @@
                             </div>
                         </div>
 
+                        @if($deposito->entrega_frascos_recibidos !== null)
+                            <p class="text-sm">
+                                Frascos recibidos: <strong>{{ $deposito->entrega_frascos_recibidos }}</strong>
+                                @if($deposito->entrega_frascos !== null)
+                                    de {{ $deposito->entrega_frascos }} previstos
+                                @endif
+                            </p>
+                        @endif
+
                         @if($recepcion->observaciones !== [])
                             <ul class="ml-9 space-y-1 text-sm text-text-primary">
                                 @foreach($recepcion->observaciones as $observacion)
@@ -318,7 +341,7 @@
                 @endif
 
                 {{-- Acta de Recepción firmada electrónicamente (disponible tras la firma del curador) --}}
-                @if(isset($recepcion) && $recepcion?->actaFirmada)
+                @if(isset($recepcion) && $recepcion?->actaFirmada && $deposito->recepcionLote?->actaDisponibleParaDepositante())
                     <div class="rounded-lg border border-success/30 bg-success/5 shadow-sm overflow-visible">
                         <div class="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div class="flex items-start gap-3">

@@ -27,13 +27,17 @@ test('los contratos de depósitos y Pasante seleccionan exclusivamente sus panta
     const shared=['depositos_ingreso','depositos_rechazo','depositos_reintento','depositos_cerrado'].sort();
     const conEditor=['depositos_firma','depositos_origen','depositos_matriz'];
     for(const id of ids) {
-        const previstos=shared.includes(id) ? shared : conEditor.includes(id) ? [id,'editor_wizard'] : [id];
+        const previstos=shared.includes(id)
+            ? (id==='depositos_cerrado' ? shared : [...shared,'recepcion_pwa'])
+            : conEditor.includes(id) ? [id,'editor_wizard'] : [id];
         assert.deepEqual(impact.focalScope(ui.definitions[id].sources).sort(),previstos);
         assert.ok(ui.definitions[id].checks.length>=4);
     }
     assert.deepEqual(impact.focalScope(['tests/Browser/contratos-ui-focales.mjs']),[]);
     assert.deepEqual(impact.focalScope(['resources/views/components/catalogo-ayuda.blade.php']),
         ['catalogo_alta','catalogo_importacion','depositos_contenido']);
+    assert.deepEqual(impact.focalScope(['resources/js/escaner-ingreso.js']),['recepcion_pwa']);
+    assert.deepEqual(impact.focalScope(ui.definitions.acta_editable.sources),['acta_editable']);
 });
 
 test('alta y taxones seleccionan el inventario afectado y los consumidores del popup compartido', async () => {
@@ -59,7 +63,7 @@ test('la pantalla única de instituciones tiene cobertura propia incluso de las 
 test('la reorganización selecciona solo sus espacios canónicos y las pantallas retiradas no requieren DOM inexistente', async () => {
     const {default: impact}=await import('../../scripts/deployment/impacto-validacion.cjs');
     for(const id of ['menu_curaduria','publicacion_unificada','contenidos_unificados','catalogo_importacion']) {
-        const propios={menu_curaduria:[id],publicacion_unificada:[id,'grillas_continuas'],contenidos_unificados:[id,'ficha_editor_directo','editor_wizard','textos_contexto'],catalogo_importacion:[id]};
+        const propios={menu_curaduria:[id,'accesos_unificados'],publicacion_unificada:[id,'grillas_continuas'],contenidos_unificados:[id,'ficha_editor_directo','editor_wizard','textos_contexto'],catalogo_importacion:[id]};
         assert.deepEqual(impact.focalScope(ui.definitions[id].sources),propios[id]);
         assert.ok(ui.definitions[id].checks.includes('responsive'));
     }

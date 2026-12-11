@@ -4,7 +4,10 @@ use App\Enums\RolUsuario;
 use App\Models\PerfilPersonalizado;
 use App\Support\AccesoCatalogo;
 use App\Support\MenuLateral;
+use App\Support\PermisosPantalla;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\InfrastructureTestCase;
 
 uses(InfrastructureTestCase::class);
@@ -12,7 +15,17 @@ uses(InfrastructureTestCase::class);
 test('la asignación de una pantalla de catálogo concede acceso al perfil elegible', function (): void {
     $menu = app(MenuLateral::class);
     $configuraciones = collect();
-    DB::shouldReceive('table->orderBy->orderBy->pluck')->andReturnUsing(fn () => $configuraciones);
+    $opcionesMenu = Mockery::mock(Builder::class);
+    $opcionesMenu->shouldReceive('orderBy')->andReturnSelf();
+    $opcionesMenu->shouldReceive('pluck')->andReturnUsing(fn () => $configuraciones);
+    DB::shouldReceive('table')->with('usuarios.menu_lateral')->andReturn($opcionesMenu);
+    Schema::swap(Mockery::mock(\Illuminate\Database\Schema\Builder::class));
+    Schema::shouldReceive('hasTable')->with(PermisosPantalla::TABLA)->andReturnTrue();
+    $permisosPantalla = Mockery::mock(Builder::class);
+    $permisosPantalla->shouldReceive('where')->with('rol', Mockery::type('string'))->andReturnSelf();
+    $permisosPantalla->shouldReceive('orderBy')->with('control')->andReturnSelf();
+    $permisosPantalla->shouldReceive('get')->andReturn(collect());
+    DB::shouldReceive('table')->with(PermisosPantalla::TABLA)->andReturn($permisosPantalla);
 
     $asistente = new PerfilPersonalizado(['codigo' => 'PERFIL_00000000000000000000000000', 'nombre' => 'Asistente de Colecciones']);
     $destinos = $menu->destinos(collect([...RolUsuario::cases(), $asistente]));

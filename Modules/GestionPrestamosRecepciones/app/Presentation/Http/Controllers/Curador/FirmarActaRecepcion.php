@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Curador;
 
+use App\Enums\RolUsuario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\FirmaPdfJava;
 use Modules\GestionPrestamosRecepciones\Presentation\Support\PerfilFirmaPdf;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionHandler;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionInput;
@@ -18,6 +20,7 @@ use Modules\GestionPrestamosRecepciones\Application\UseCases\SubirActaRecepcionF
 use Modules\GestionPrestamosRecepciones\Application\Ports\OriginalActaRecepcionPort;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\AlmacenamientoDepositos;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\DirectorioTemporalHubDigital;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\RecepcionLoteEloquentModel;
 
 /** Delega a Java la firma del original oficial y conserva la validación integral de recepción. */
 final class FirmarActaRecepcion
@@ -30,6 +33,7 @@ final class FirmarActaRecepcion
         AlmacenamientoDepositos $almacenamiento,
         OriginalActaRecepcionPort $originales,
     ): JsonResponse {
+        abort_unless($request->user()?->rolActivo() === RolUsuario::CURADOR, 403);
         $request->attributes->set('credencial_firma_sensible', $request->hasFile('certificado'));
         $request->validate([...FirmaPdfJava::reglas(),
             'original_referencia' => ['required', 'uuid'],
@@ -65,7 +69,7 @@ final class FirmarActaRecepcion
             $rutaGuardada = $almacenamiento->guardarSubidoComo($archivo, $rutaRelativa);
             abort_unless($rutaGuardada === $rutaRelativa, 500, 'No se pudo guardar el acta firmada.');
 
-            ($guardarFirma)(new SubirActaRecepcionFirmadaInput(
+            $firma = new SubirActaRecepcionFirmadaInput(
                 solicitudId: $id,
                 curadorId: (string) $request->user()->id,
                 rutaRelativa: $rutaRelativa,
@@ -73,7 +77,13 @@ final class FirmarActaRecepcion
                 rutaOriginalAbsoluta: $originalTemporal,
                 referenciaOriginal: (string) $request->input('original_referencia'),
                 sha256Original: (string) $request->input('original_sha256'),
-            ));
+                enviarAutomaticamente: false,
+            );
+            DB::transaction(function () use ($guardarFirma, $firma, $id): void {
+                ($guardarFirma)($firma);
+                RecepcionLoteEloquentModel::query()->where('solicitud_deposito_id', $id)
+                    ->update(['acta_envio_pendiente_en' => now()]);
+            });
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             if ($rutaRelativa !== null) {
                 $almacenamiento->eliminar($rutaRelativa);

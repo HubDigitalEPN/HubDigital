@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Investigador;
 
-use App\Enums\RolUsuario;
-use App\Models\User;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -16,9 +12,9 @@ use Livewire\Component;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionHandler;
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRecepcion\ConsultarDetalleRecepcionInput;
 use Modules\GestionPrestamosRecepciones\Domain\Repositories\MatrizEspeciesRepositoryInterface;
-use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\EntregaFisicaAnunciadaNotification;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\IngresoPendienteDeposito;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Services\ProgramacionEntregaDeposito;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\AlmacenamientoDepositos;
 use Modules\GestionPrestamosRecepciones\Presentation\Support\FechaEcuador;
 
@@ -37,6 +33,8 @@ final class DetalleDeposito extends Component
 
     public string $entregaNota = '';
 
+    public string $entregaFrascos = '';
+
     /**
      * Inicializa el componente.
      */
@@ -53,46 +51,32 @@ final class DetalleDeposito extends Component
         if ($deposito?->entrega_programada_para !== null) {
             $this->entregaProgramadaPara = FechaEcuador::formatear($deposito->entrega_programada_para, 'Y-m-d\\TH:i');
             $this->entregaNota = $deposito->entrega_nota ?? '';
+            $this->entregaFrascos = (string) $deposito->entrega_frascos;
         }
     }
 
-    public function anunciarEntrega(): void
+    public function anunciarEntrega(ProgramacionEntregaDeposito $programacion): void
     {
-        $deposito = SolicitudDepositoEloquentModel::query()
-            ->whereKey($this->id)
-            ->where('investigador_id', (string) auth()->id())
-            ->where('estado', 'Aprobada Documentalmente')
-            ->firstOrFail();
-
-        abort_unless($deposito->flujoIngreso()->puedeRecibir(), 409, 'Este expediente ya no admite un aviso de entrega.');
-
+        $solicitud = SolicitudDepositoEloquentModel::query()->whereKey($this->id)
+            ->where('investigador_id', (string) auth()->id())->firstOrFail();
+        abort_unless($solicitud->flujoIngreso()->puedeCoordinarEntrega(), 409);
         $datos = $this->validate([
             'entregaProgramadaPara' => ['required', 'date_format:Y-m-d\\TH:i', 'after_or_equal:'.now(FechaEcuador::ZONA)->format('Y-m-d\\TH:i')],
             'entregaNota' => ['nullable', 'string', 'max:500'],
+            'entregaFrascos' => ['required', 'integer', 'min:1', 'max:100000'],
         ]);
 
-        $deposito->update([
-            'entrega_programada_para' => CarbonImmutable::createFromFormat('!Y-m-d\\TH:i', $datos['entregaProgramadaPara'], FechaEcuador::ZONA)->utc(),
-            'entrega_notificada_en' => now(),
-            'entrega_nota' => trim($datos['entregaNota']) !== '' ? trim($datos['entregaNota']) : null,
-        ]);
-
-        $receptores = User::query()->whereHas('roles', fn ($roles) => $roles->whereIn('rol', [
-            RolUsuario::RECEPTOR->value,
-            RolUsuario::CURADOR->value,
-        ]))->get();
-
-        if ($receptores->isNotEmpty()) {
-            Notification::send($receptores, new EntregaFisicaAnunciadaNotification(
-                solicitudId: $deposito->id,
-                numero: $deposito->numero,
-                programadaPara: $deposito->entrega_programada_para,
-            ));
-        }
+        $programacion->anunciar($this->id, auth()->user(), $datos['entregaProgramadaPara'],
+            (int) $datos['entregaFrascos'], trim((string) ($datos['entregaNota'] ?? '')) ?: null);
 
         $this->mostrarEntrega = false;
-        $this->entregaNota = '';
-        $this->dispatch('toast', message: 'Entrega anunciada a Recepción EPN. Presenta el QR junto con el lote y sus documentos.');
+        $this->dispatch('toast', message: 'Fecha propuesta a Recepción EPN.');
+    }
+
+    public function confirmarAlternativa(ProgramacionEntregaDeposito $programacion): void
+    {
+        $programacion->confirmarAlternativa($this->id, auth()->user());
+        $this->dispatch('toast', message: 'Fecha de entrega confirmada.');
     }
 
     /**

@@ -12,6 +12,8 @@ use Livewire\Component;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel as Solicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\IngresoPendienteDeposito;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\RecepcionQrDeposito;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Services\ProgramacionEntregaDeposito;
+use Modules\GestionPrestamosRecepciones\Presentation\Support\FechaEcuador;
 
 #[Layout('layouts.app', params: ['title' => 'Validar ingreso por QR'])]
 final class ValidarIngresoQr extends Component
@@ -29,6 +31,12 @@ final class ValidarIngresoQr extends Component
     public string $motivoReintento = '';
 
     public bool $aceptarPosibleDuplicado = false;
+
+    public string $frascosRecibidos = '';
+
+    public string $observacionRecepcion = '';
+
+    public string $fechaAlternativa = '';
 
     public function reintentarAviso(IngresoPendienteDeposito $pendientes): void
     {
@@ -52,8 +60,29 @@ final class ValidarIngresoQr extends Component
 
     public function aprobar(RecepcionQrDeposito $recepcion): void
     {
-        $recepcion->decidir($this->id, $this->codigo, auth()->user(), true);
+        $datos = $this->validate([
+            'frascosRecibidos' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'observacionRecepcion' => ['nullable', 'string', 'max:3000'],
+        ]);
+        $recepcion->decidir($this->id, $this->codigo, auth()->user(), true,
+            $datos['observacionRecepcion'] ?? '', filled($datos['frascosRecibidos']) ? (int) $datos['frascosRecibidos'] : null);
         $this->dispatch('toast', message: 'Material recibido. Continúa con el registro y la validación del contenido.');
+    }
+
+    public function confirmarFecha(ProgramacionEntregaDeposito $programacion): void
+    {
+        $programacion->responder($this->id, auth()->user(), null);
+        $this->dispatch('toast', message: 'Fecha de entrega confirmada.');
+    }
+
+    public function proponerFecha(ProgramacionEntregaDeposito $programacion): void
+    {
+        $datos = $this->validate([
+            'fechaAlternativa' => ['required', 'date_format:Y-m-d\TH:i', 'after:'.now(FechaEcuador::ZONA)->format('Y-m-d\TH:i')],
+        ]);
+        $programacion->responder($this->id, auth()->user(), $datos['fechaAlternativa']);
+        $this->reset('fechaAlternativa');
+        $this->dispatch('toast', message: 'Fecha alternativa enviada al depositante.');
     }
 
     public function rechazar(RecepcionQrDeposito $recepcion): void

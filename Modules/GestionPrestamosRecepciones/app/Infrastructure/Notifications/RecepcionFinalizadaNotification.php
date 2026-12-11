@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\GestionPrestamosRecepciones\Infrastructure\Notifications;
 
 use App\Notifications\MensajeCorreo as MailMessage;
+use App\Support\MensajesSistema;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -31,10 +32,11 @@ final class RecepcionFinalizadaNotification extends Notification implements \Ill
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('EPN recibió y constató tu lote')
+            ->subject(app(MensajesSistema::class)->texto('correo-depositos.recepcion.asunto'))
             ->view('gestionprestamosrecepciones::mails.recepcion-finalizada', [
                 'numero' => $this->numero,
                 'estadoColeccion' => $this->estadoColeccion,
+                'mensaje' => app(MensajesSistema::class)->texto('correo-depositos.recepcion.cuerpo'),
                 'url' => route('prestamos.investigador.deposito.detalle', $this->solicitudId),
             ]);
     }

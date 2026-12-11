@@ -42,9 +42,8 @@ return [
         'matrices' => $opcion('Matrices', 'document-text', 'admin.matrices', $equipo, 'administracion'),
         'contenidos' => $opcion('Contenidos y textos', 'pencil-square', 'admin.contenidos', $equipo, 'administracion'),
         'mensajes-sistema' => $opcion('Mensajes del Sistema', 'document-text', 'admin.mensajes', $admin, 'administracion'),
-        'usuarios' => $opcion('Usuarios y perfiles', 'users', 'admin.usuarios', $admin, 'administracion'),
-        'botones' => $opcion('Botones y permisos', 'key', 'admin.botones', $admin, 'administracion'),
-        'administrar-menu' => $opcion('Menú lateral', 'bars-3', 'admin.menu-lateral', $admin, 'administracion'),
+        'usuarios' => $opcion('Usuarios, roles y accesos', 'users', 'admin.accesos', $admin, 'administracion',
+            ['admin.accesos', 'admin.usuarios', 'admin.botones', 'admin.menu-lateral']),
     ],
     'destinos-adicionales' => [
         $opcion('Nueva solicitud de préstamo', 'plus-circle', 'prestamos.investigador.solicitud.crear', $depositante),

@@ -20,7 +20,8 @@ final class MensajesSistema
     {
         $definiciones = [];
         foreach (config('mensajes-sistema', []) as $clave => [$uso, $texto]) {
-            $definiciones[$clave] = ['Importar catálogo · '.$uso, $texto];
+            $seccion = str_starts_with($clave, 'correo-depositos.') ? 'Correo de depósitos' : 'Importar catálogo';
+            $definiciones[$clave] = [$seccion.' · '.$uso, $texto];
         }
         foreach (['wizard-copy' => 'Formulario de depósitos', 'portal-copy' => 'Portal público'] as $grupo => $uso) {
             foreach (Arr::dot(config($grupo, [])) as $clave => $texto) {

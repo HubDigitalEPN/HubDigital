@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\PreventRememberedAuthentication::class,
             NormalizeAuthenticationEmail::class,
             EnsureInitialPasswordChanged::class,
+            \App\Http\Middleware\ControlPermisosPantalla::class,
             \App\Http\Middleware\CachePublicPortal::class,
         ]);
         $middleware->prependToPriorityList(

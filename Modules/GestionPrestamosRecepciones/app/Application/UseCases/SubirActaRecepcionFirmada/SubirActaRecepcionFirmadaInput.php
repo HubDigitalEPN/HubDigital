@@ -21,5 +21,6 @@ final readonly class SubirActaRecepcionFirmadaInput
         public string $rutaOriginalAbsoluta,
         public string $referenciaOriginal,
         public string $sha256Original,
+        public bool $enviarAutomaticamente = true,
     ) {}
 }

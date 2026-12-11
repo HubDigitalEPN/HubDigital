@@ -42,10 +42,12 @@ test('una entrega de esta noche en Ecuador se guarda en UTC y conserva la hora a
             ->set('mostrarEntrega', true)
             ->assertSeeHtml('min="2026-10-15T20:00"')
             ->set('entregaProgramadaPara', '2026-10-15T21:30')
+            ->set('entregaFrascos', '3')
             ->call('anunciarEntrega')->assertHasNoErrors()
             ->assertSeeText('15/10/2026 21:30');
 
-        expect($solicitud->fresh()->entrega_programada_para->utc()->format('Y-m-d H:i'))->toBe('2026-10-16 02:30');
+        expect($solicitud->fresh()->entrega_programada_para->utc()->format('Y-m-d H:i'))->toBe('2026-10-16 02:30')
+            ->and($solicitud->fresh()->entrega_frascos)->toBe(3);
         Livewire::actingAs($usuario)->test(DetalleDeposito::class, ['id' => $solicitud->id])
             ->assertSet('entregaProgramadaPara', '2026-10-15T21:30')
             ->set('entregaProgramadaPara', '2026-10-15T19:30')

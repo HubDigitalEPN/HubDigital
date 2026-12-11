@@ -145,8 +145,16 @@ return [
     ],
     'prestamos.receptor.depositos' => [
         'consulta' => $bandeja,
+        'componentes' => [
+            \Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Curador\ValidarIngresoQr::class,
+            \Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Curador\ContenidoRecepcion::class,
+        ],
         'funciones' => [
-            'recibir' => $funcion('Registrar la recepción física', ['abrirPorCodigo'], ['codigo', 'codigoQr']),
+            'recibir' => $funcion('Coordinar y registrar la recepción física', [
+                'abrirPorCodigo', 'aprobar', 'rechazar', 'confirmarFecha', 'proponerFecha', 'finalizar',
+            ], [
+                'codigo', 'codigoQr', 'frascosRecibidos', 'observacionRecepcion', 'fechaAlternativa', 'conformidad', 'observacion', 'motivo', 'mostrarRechazo',
+            ]),
         ],
         'rutas' => [
             'prestamos.receptor.deposito.recepcion' => 'recibir',

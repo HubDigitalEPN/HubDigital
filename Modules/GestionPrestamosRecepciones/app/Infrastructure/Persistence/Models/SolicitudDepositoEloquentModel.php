@@ -70,6 +70,9 @@ final class SolicitudDepositoEloquentModel extends Model
         'entrega_programada_para',
         'entrega_notificada_en',
         'entrega_nota',
+        'entrega_estado',
+        'entrega_frascos',
+        'entrega_frascos_recibidos',
         'comentario_curador',
         'prioridad',
         'acta_transferencia_dominio',
@@ -112,6 +115,8 @@ final class SolicitudDepositoEloquentModel extends Model
         'aprobada_en' => 'datetime',
         'entrega_programada_para' => 'datetime',
         'entrega_notificada_en' => 'datetime',
+        'entrega_frascos' => 'integer',
+        'entrega_frascos_recibidos' => 'integer',
         'rechazada_en' => 'datetime',
         'acta_transferencia_dominio' => 'array',
         'solicitud_firmada_en' => 'datetime',
@@ -145,7 +150,7 @@ final class SolicitudDepositoEloquentModel extends Model
         return new FlujoIngresoDeposito($this);
     }
 
-    public function registrarEventoEntrega(string $decision, string $actorId, string $motivo): void
+    public function registrarEventoEntrega(string $decision, string $actorId, string $motivo, array $datos = []): void
     {
         $historial = $this->historial_entregas ?? [];
         $historial[] = [
@@ -153,7 +158,7 @@ final class SolicitudDepositoEloquentModel extends Model
             'actor_id' => $actorId,
             'fecha_utc' => now()->toIso8601String(),
             'motivo' => $motivo,
-        ];
+        ] + $datos;
         $this->forceFill(['historial_entregas' => $historial])->save();
     }
 

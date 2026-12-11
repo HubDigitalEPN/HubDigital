@@ -35,9 +35,7 @@
     <tr>
         <td style="padding:28px 40px;">
             <p style="margin:0 0 16px;font-size:15px;color:#212121;line-height:1.6;">
-                El responsable de recepción verificó el material entregado. El lote permanece bajo
-                custodia de EPN mientras curaduría genera y firma electrónicamente el acta final;
-                solo después se realizará el alta en la colección.
+                {{ $mensaje ?? 'Curaduría preparará el acta de recepción del material validado.' }}
             </p>
             <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#F5F7FA;border-radius:8px;margin:0 0 24px;">
                 <tr><td style="padding:16px 20px;text-align:center;">

@@ -1030,6 +1030,48 @@ export async function comprobarUIFocal(caso) {
             && ![...dialogo.querySelectorAll('input')].some(input=>input.name?.startsWith('permisos.'));
         await cancelar(dialogo);
         checks.cancelado=!q('dialog[open]');
+    } else if(caso==='accesos_unificados') {
+        const panel=()=>q('[data-testid="admin-accesos"]');
+        const tab=texto=>[...panel().querySelectorAll('nav button')].find(boton=>boton.textContent.trim()===texto);
+        await wait(()=>panel());
+        const enlaces=all('nav a').filter(a=>a.getClientRects().length);
+        checks.menu=enlaces.filter(a=>a.pathname==='/administracion/accesos').length===1
+            && !enlaces.some(a=>['/administracion/usuarios','/administracion/botones','/administracion/menu-lateral'].includes(a.pathname));
+        tab('Usuarios y perfiles').click();
+        await wait(()=>q('[data-testid="admin-users-page"]'));
+        checks.usuarios=panel().textContent.includes('Nuevo perfil');
+        tab('Entradas de menú').click();
+        await wait(()=>panel().querySelector('[data-menu-lateral-arbol]'));
+        checks.entradas=panel().querySelector('[data-menu-lateral-arbol]').textContent.includes('Nueva opción');
+        tab('Roles y pantallas').click();
+        await wait(()=>[...panel().querySelectorAll('select')].some(el=>el.getAttribute('wire:model.live')==='perspectiva'));
+        const perspectiva=[...panel().querySelectorAll('select')].find(el=>el.getAttribute('wire:model.live')==='perspectiva');
+        perspectiva.value='pantalla';perspectiva.dispatchEvent(new Event('change',{bubbles:true}));
+        await wait(()=>panel().querySelector('[aria-label="Perfiles de la pantalla"]'));
+        checks.inversa=panel().textContent.includes('Acceso que quieres consultar por perfil');
+        checks.ajuste=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
+    } else if(caso==='recepcion_pwa') {
+        await wait(()=>q('[data-validar-ingreso-qr]'));
+        const pantalla=q('[data-validar-ingreso-qr]');
+        const aceptar=pantalla.querySelector('form[wire\\:submit="aprobar"]');
+        checks.ventanilla=pantalla.textContent.includes('Recepción en ventanilla');
+        checks.cantidad=!!aceptar?.querySelector('[wire\\:model="frascosRecibidos"]');
+        checks.observacion=!!aceptar?.querySelector('[wire\\:model="observacionRecepcion"]');
+        checks.fecha=pantalla.textContent.includes('hora de Ecuador')&&pantalla.textContent.includes('Frascos previstos');
+        checks.pwa=!!q('link[rel="manifest"]')&&window.isSecureContext;
+        checks.movil=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
+        metrics={ancho:innerWidth,alto:innerHeight};
+    } else if(caso==='acta_editable') {
+        await wait(()=>q('form[wire\\:submit="generar"]'));
+        const formulario=q('form[wire\\:submit="generar"]');
+        const editor=formulario.closest('details');editor.open=true;
+        checks.editor=[...formulario.querySelectorAll('input,textarea')].filter(campo=>campo.getAttribute('wire:model')?.startsWith('borrador.')).length>=12;
+        checks.orden=formulario.innerText.indexOf('Proyecto')<formulario.innerText.indexOf('Material recibido')&&formulario.innerText.indexOf('Localidad')<formulario.innerText.indexOf('Nota');
+        fillModel('borrador.proyecto','Validación local PWA y acta');
+        formulario.requestSubmit();
+        await wait(()=>q('iframe[title="Vista previa del PDF para firma"]'));
+        checks.pdf=q('iframe[title="Vista previa del PDF para firma"]').src.includes('version=');
+        checks.firma=!!q('[x-ref="consentimiento"]')&&document.body.innerText.includes('Firmar electrónicamente');
     } else throw Error('Contrato desconocido.');
     if(caso.startsWith('depositos_') || caso==='captura_dwc') checks.responsive=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
     return {caso,checks,metrics};

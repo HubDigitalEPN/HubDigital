@@ -9,7 +9,7 @@ use Modules\GestionPrestamosRecepciones\Application\UseCases\ConsultarDetalleRec
 interface OriginalActaRecepcionPort
 {
     /** @return array{referencia:string,ruta:string,sha256:string,version:int} */
-    public function materializar(string $solicitudId, string $actorId, ConsultarDetalleRecepcionOutput $recepcion, bool $reemitir = false, ?int $versionEsperada = null): array;
+    public function materializar(string $solicitudId, string $actorId, ConsultarDetalleRecepcionOutput $recepcion, bool $reemitir = false, ?int $versionEsperada = null, ?array $borrador = null): array;
 
     /** @return array{referencia:string,ruta:string,sha256:string,version:int,contenido:string} */
     public function obtenerVerificado(string $solicitudId): array;

@@ -51,15 +51,17 @@ final class CodigoQrDisponibleNotification extends Notification implements Shoul
     public function toMail(object $notifiable): MailMessage
     {
         $pdf = app(DocumentoIngresoDeposito::class)->contenido($this->solicitudId);
+        $textos = app(\App\Support\MensajesSistema::class);
 
         return (new MailMessage)
             ->from((string) config('mail.from.address'), 'Laboratorio de Invertebrados')
             ->attachData($pdf, 'Ingreso-'.($this->numero ?? $this->solicitudId).'.pdf', ['mime' => 'application/pdf'])
-            ->subject('Tu solicitud de '.mb_strtolower($this->tipoTramite).' fue aprobada')
+            ->subject($textos->texto('correo-depositos.aprobacion.asunto', ['tipo' => mb_strtolower($this->tipoTramite)]))
             ->view('gestionprestamosrecepciones::mails.deposito-aprobado', [
                 'numero' => $this->numero,
                 'codigoQR' => $this->codigoQR,
                 'tipoTramite' => $this->tipoTramite,
+                'mensaje' => $textos->texto('correo-depositos.aprobacion.cuerpo'),
                 'url' => route('depositos.ingreso.descargar', $this->solicitudId),
             ]);
     }

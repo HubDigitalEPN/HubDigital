@@ -93,24 +93,22 @@
     <table class="cabecera">
         <tr>
             <td>Quito, {{ $fecha }}</td>
-            <td class="der">Acta recepción-depósito No. <strong>{{ $recepcion->numeroSolicitud }}</strong></td>
-        </tr>
-        <tr>
-            <td>Modalidad: <strong>{{ $recepcion->tipoTramite }}</strong></td>
-            <td class="der">Versión del original: <strong>{{ $versionActa }}</strong></td>
+            <td class="der">Acta de Recepción-Depósito No. <strong>{{ $recepcion->numeroSolicitud }}</strong></td>
         </tr>
     </table>
 
     {{-- Destinatario --}}
     <div class="destinatario">
-        <span class="nombre">{{ $investigador }}</span><br>
-        @if($depositante?->cargo){{ $depositante->cargo }}<br>@endif
-        @if($depositante?->institucion){{ $depositante->institucion }}@endif
+        <span class="nombre">{{ $borrador['destinatario'] ?? $investigador }}</span><br>
+        @if($cargoActa = $borrador['cargo'] ?? $depositante?->cargo){{ $cargoActa }}<br>@endif
+        {{ $borrador['institucion'] ?? $depositante?->institucion }}
     </div>
 
     <p class="saludo">De mis consideraciones:</p>
 
-    @if($esDonacion)
+    @if(isset($borrador['introduccion']))
+        <p style="white-space: pre-line">{{ $borrador['introduccion'] }}</p>
+    @elseif($esDonacion)
         <p>
             Toda vez revisada la documentación requerida para el ingreso de especímenes, incluyendo
             autorización de investigación ({{ $recepcion->nroPermisoRecoleccion ?? '—' }}) y
@@ -130,6 +128,10 @@
         </p>
     @endif
 
+    @if($proyectoActa = $borrador['proyecto'] ?? ($contenidoRecibido['proyecto'] ?? null))
+        <p><strong>Proyecto:</strong> {{ $proyectoActa }}</p>
+    @endif
+
     <ul class="detalle">
         <li>
             Detalle declarado en la solicitud:
@@ -144,30 +146,18 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td class="grupo">{{ $recepcion->grupoAnimal ?? '—' }}</td>
-                        <td>{{ $recepcion->nroIndividuos ?? '—' }}</td>
-                        <td>{{ $recepcion->nroMorfoespecies ?? '—' }}</td>
-                        <td>{{ $recepcion->nroLotes ?? '—' }}</td>
+                        <td class="grupo">{{ $borrador['grupo'] ?? $recepcion->grupoAnimal ?? '—' }}</td>
+                        <td>{{ $borrador['especimenes'] ?? $recepcion->nroIndividuos ?? '—' }}</td>
+                        <td>{{ $borrador['morfoespecies'] ?? $recepcion->nroMorfoespecies ?? '—' }}</td>
+                        <td>{{ $borrador['lotes'] ?? $recepcion->nroLotes ?? '—' }}</td>
                     </tr>
                 </tbody>
             </table>
         </li>
-        <li>Origen geográfico: {{ $recepcion->localidad ?? '—' }}</li>
+        <li>Origen geográfico. @if(!empty($borrador['provincia']))Provincia: {{ $borrador['provincia'] }} · @endif Localidad: {{ $borrador['localidad'] ?? $recepcion->localidad ?? '—' }}</li>
     </ul>
 
-    <p class="nota">
-        <strong>Nota</strong>: El MEPN se reserva el derecho de ingresar a la colección principal
-        únicamente especímenes en perfecto estado de conservación y con valor científico.
-    </p>
-
-    <p>
-        Recepción registrada por <strong>{{ $operadorRecepcion ?? 'Recepción EPN' }}</strong>
-        @if($recepcion->verificadoEn) el @fechaEc($recepcion->verificadoEn)@endif.
-    </p>
-    <p>Responsable institucional de recepción: <strong>{{ $receptor ?? 'Recepción EPN' }}</strong>.</p>
-
     @if($contenidoRecibido ?? null)
-        <p><strong>Proyecto:</strong> {{ $contenidoRecibido['proyecto'] }}</p>
         @if($contenidoRecibido['conformidad_global'])
             <p><strong>Conformidad técnica:</strong> El contenido recibido es correcto y corresponde al indicado en la solicitud.</p>
         @else
@@ -196,6 +186,8 @@
             <p><strong>Observaciones generales del lote:</strong> Sin observaciones generales.</p>
         @endif
     </div>
+
+    <p class="nota"><strong>Nota:</strong> {{ $borrador['nota'] ?? \Modules\GestionPrestamosRecepciones\Infrastructure\Documentos\DatosActaRecepcion::NOTA }}</p>
 
     <p>Atentamente,</p>
 

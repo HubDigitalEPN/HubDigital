@@ -40,7 +40,7 @@ final class NotificacionCuratoriaAdapter implements NotificacionCuratoriaPort
         $deposito = SolicitudDepositoEloquentModel::find($solicitudId);
         // El cierre técnico debe alertar siempre al Administrador-Curador, aunque
         // el Técnico figure como responsable de la aprobación documental.
-        $curadores = User::whereHas('roles', fn ($q) => $q->where('rol', RolUsuario::CURADOR->value))->get();
+        $curadores = User::whereHas('roles', fn ($q) => $q->whereIn('rol', RolUsuario::codigosPersistidos(RolUsuario::CURADOR)))->get();
 
         if ($curadores->isEmpty()) {
             Log::warning('Lote recibido sin curadores a quienes asignar el acta', [

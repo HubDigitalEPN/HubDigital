@@ -567,4 +567,26 @@ for(const file of definitions.perfiles_catalogo.sources) {
     (owner[file] ??= []).push('perfiles_catalogo');
     (contracts[file] ??= []).push('tests/Unit/AccesoDelegadoMenuLateralTest.php');
 }
+definitions.accesos_unificados={
+    sources:['routes/web.php','config/menu-lateral.php','app/Livewire/Administracion/GestionAccesos.php','app/Support/PermisosPantalla.php',
+        'resources/views/livewire/administracion/gestion-accesos.blade.php','resources/js/accesos-pantalla.js'],
+    checks:['menu','usuarios','entradas','inversa','ajuste'],
+};
+definitions.recepcion_pwa={
+    sources:['resources/js/escaner-ingreso.js','public/manifest.webmanifest',
+        'Modules/GestionPrestamosRecepciones/resources/views/curador/validar-ingreso-qr.blade.php'],
+    checks:['ventanilla','cantidad','observacion','fecha','pwa','movil'],
+};
+definitions.acta_editable={
+    sources:['Modules/GestionPrestamosRecepciones/resources/views/curador/acta-editor.blade.php',
+        'Modules/GestionPrestamosRecepciones/resources/views/curador/gestion-acta-recepcion.blade.php',
+        'Modules/GestionPrestamosRecepciones/resources/views/pdf/acta-recepcion.blade.php'],
+    checks:['editor','orden','pdf','firma'],
+};
+for(const id of ['accesos_unificados','recepcion_pwa','acta_editable']){
+    for(const file of definitions[id].sources){
+        (owner[file]??=[]).push(id);
+        (contracts[file]??=[]).push('tests/Feature/EntregaActaYAccesosTest.php');
+    }
+}
 module.exports={definitions,owner,contracts,inputs,status,verify,approve,preserveCompatible,runnerFragment};

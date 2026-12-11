@@ -60,6 +60,9 @@ final class RecepcionLoteEloquentModel extends Model
         'acta_recepcion' => 'array',
         'acta_original_materializada_en' => 'datetime',
         'acta_original_historial' => 'array',
+        'acta_borrador' => 'array',
+        'acta_envio_pendiente_en' => 'datetime',
+        'acta_enviada_en' => 'datetime',
         'firmada_en' => 'datetime',
         'iniciado_en' => 'datetime',
         'reanudado_en' => 'datetime',
@@ -68,4 +71,10 @@ final class RecepcionLoteEloquentModel extends Model
         'acta_generada_en' => 'datetime',
         'firma_metadata' => 'array',
     ];
+
+    public function actaDisponibleParaDepositante(): bool
+    {
+        return filled($this->acta_firmada_ruta)
+            && ($this->acta_envio_pendiente_en === null || $this->acta_enviada_en !== null);
+    }
 }

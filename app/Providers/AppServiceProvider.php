@@ -24,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(\App\Support\PortalCopy::class);
         $this->app->scoped(\App\Support\MensajesSistema::class);
         $this->app->scoped(\App\Support\TextosSistema::class);
+        $this->app->scoped(\App\Support\PermisosPantalla::class);
         $this->app->extend('translation.loader', fn ($archivos) => new \App\Support\CargadorTraduccionesMensajes($archivos));
     }
 
@@ -39,8 +40,12 @@ class AppServiceProvider extends ServiceProvider
         $this->configureSystemMail();
         $this->preventExternalNotificationsDuringValidation();
         \Livewire\Livewire::addPersistentMiddleware(\App\Http\Middleware\CheckRole::class);
-        \Livewire\before('call', fn ($componente, $metodo) =>
-            app(\App\Support\AccesoMenu::class)->autorizarLlamada($componente, $metodo));
+        \Livewire\before('call', function ($componente, $metodo): void {
+            if ($usuario = auth()->user()) {
+                app(\App\Support\PermisosPantalla::class)->verificarAccion($componente, $metodo, $usuario);
+            }
+            app(\App\Support\AccesoMenu::class)->autorizarLlamada($componente, $metodo);
+        });
         \Livewire\before('update', fn ($componente, $propiedad) =>
             app(\App\Support\AccesoMenu::class)->autorizarCambio($componente, $propiedad));
     }

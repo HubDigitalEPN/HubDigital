@@ -24,7 +24,7 @@ final class BotonesSistema
         if ($def && $rol === RolUsuario::CURADOR) {
             return ['ver' => true, 'usar' => true];
         }
-        if (! $def || ! in_array($rol->value, $def['elegibles'], true)) {
+        if (! $def || ! self::elegible($boton, $rol)) {
             return ['ver' => false, 'usar' => false];
         }
 
@@ -41,6 +41,14 @@ final class BotonesSistema
         $ver = $fila ? (bool) $fila->ver : $predeterminado;
 
         return ['ver' => $ver, 'usar' => $ver && ($fila ? (bool) $fila->usar : $predeterminado)];
+    }
+
+    public static function elegible(string $boton, RolUsuario|PerfilPersonalizado $rol): bool
+    {
+        $elegibles = self::definiciones()[$boton]['elegibles'] ?? [];
+
+        return in_array($rol->value, $elegibles, true)
+            || ($rol instanceof PerfilPersonalizado && count($elegibles) === count(RolUsuario::cases()));
     }
 
     private static function consultar(string $boton, string $accion, ?User $usuario): bool
