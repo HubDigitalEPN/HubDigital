@@ -48,6 +48,8 @@ final class BandejaRecepciones extends Component
                 return null;
             }
             $lectura = $solicitud->codigo_qr;
+        } elseif (is_string($ruta) && preg_match('~^/prestamos/lote/(LOTE-[A-Z0-9]{6})$~iD', $ruta, $qr)) {
+            $lectura = $qr[1];
         }
         $codigo = mb_strtoupper($lectura);
         $this->codigoQr = $codigo;

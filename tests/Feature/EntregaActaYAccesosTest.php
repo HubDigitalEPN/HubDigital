@@ -16,11 +16,13 @@ use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\EntregaFisi
 use Modules\GestionPrestamosRecepciones\Infrastructure\Notifications\EstadoEntregaNotification;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\RecepcionLoteEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel as Solicitud;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Services\DocumentoIngresoDeposito;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\EnvioActaRecepcion;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\ProgramacionEntregaDeposito;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\RecepcionQrDeposito;
 use Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Curador\ContenidoRecepcion;
 use Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Curador\GestionActaRecepcion;
+use Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers\Receptor\BandejaRecepciones;
 use Modules\GestionPrestamosRecepciones\Presentation\Support\FechaEcuador;
 use Smalot\PdfParser\Parser;
 use Tests\DatabaseFeatureTestCase;
@@ -50,6 +52,26 @@ function solicitudEntregaActa(User $dueno): Solicitud
         'documentos_adjuntos' => [], 'datos_faltantes' => [],
     ]);
 }
+
+test('recepción abre el QR de la pantalla, el QR del PDF y el código manual del lote', function (): void {
+    [$dueno] = cuentasEntregaActa();
+    $solicitud = solicitudEntregaActa($dueno);
+    $urlLote = route('prestamos.lote.resolver', $solicitud->codigo_qr);
+    $urlIngreso = url(app(DocumentoIngresoDeposito::class)->urlQr($solicitud));
+
+    $this->actingAs($dueno)->withSession(['rol_activo' => RolUsuario::RECEPTOR->value]);
+
+    foreach ([$urlLote, $urlIngreso, strtolower($solicitud->codigo_qr)] as $lectura) {
+        Livewire::test(BandejaRecepciones::class)
+            ->set('codigoQr', $lectura)
+            ->call('abrirPorCodigo')
+            ->assertHasNoErrors()
+            ->assertRedirect($urlLote);
+    }
+
+    $this->get($urlLote)->assertRedirect($urlIngreso);
+    $this->get($urlIngreso)->assertOk()->assertSee($solicitud->codigo_qr);
+});
 
 test('la fecha alternativa, recepción parcial y reentrega conservan los eventos de un solo lote', function (): void {
     Notification::fake();
