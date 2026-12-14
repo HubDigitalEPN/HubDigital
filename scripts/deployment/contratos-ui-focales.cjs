@@ -574,14 +574,16 @@ definitions.accesos_unificados={
 };
 definitions.recepcion_pwa={
     sources:['resources/js/escaner-ingreso.js','public/manifest.webmanifest',
-        'Modules/GestionPrestamosRecepciones/resources/views/curador/validar-ingreso-qr.blade.php'],
+        'Modules/GestionPrestamosRecepciones/resources/views/curador/validar-ingreso-qr.blade.php',
+        'resources/views/components/hoja-accion-movil.blade.php','resources/js/hub-acciones-moviles.js','public/css/sistema-movil.css'],
     checks:['ventanilla','cantidad','observacion','fecha','pwa','movil'],
 };
 definitions.acta_editable={
     sources:['Modules/GestionPrestamosRecepciones/resources/views/curador/acta-editor.blade.php',
         'Modules/GestionPrestamosRecepciones/resources/views/curador/gestion-acta-recepcion.blade.php',
-        'Modules/GestionPrestamosRecepciones/resources/views/pdf/acta-recepcion.blade.php'],
-    checks:['editor','orden','pdf','firma'],
+        'Modules/GestionPrestamosRecepciones/resources/views/pdf/acta-recepcion.blade.php',
+        'resources/views/components/hoja-accion-movil.blade.php','resources/js/hub-acciones-moviles.js','public/css/sistema-movil.css'],
+    checks:['editor','orden','pasos','pdf','firma'],
 };
 for(const id of ['accesos_unificados','recepcion_pwa','acta_editable']){
     for(const file of definitions[id].sources){
@@ -598,8 +600,9 @@ definitions.app_movil={
     sources:['resources/views/layouts/app/sidebar.blade.php','resources/views/layouts/app.blade.php',
         'resources/views/components/app-mobile-navigation.blade.php','resources/views/components/tecnico-inicio-movil.blade.php',
         'resources/views/components/account-settings-modal.blade.php','resources/views/livewire/dashboard/perfil-panel.blade.php',
+        'resources/views/livewire/campana-notificaciones.blade.php',
         'Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','public/css/sistema-movil.css'],
-    checks:['marco','inicio','avisos','cuenta','menu','recepcion','ajuste'],
+    checks:['marco','inicio','avisos','cuenta','menu','contraste','recepcion','ajuste'],
 };
 for(const [id,casos] of Object.entries({acceso_movil:['tests/Feature/Auth/AuthenticationTest.php'],
     app_movil:['tests/Feature/DashboardTest.php','tests/Feature/EntregaActaYAccesosTest.php']})){

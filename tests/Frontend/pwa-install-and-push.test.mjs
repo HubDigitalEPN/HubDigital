@@ -106,10 +106,16 @@ test('si falla el guardado de push no se muestra una confirmación de éxito', a
     await n.enable(); assert.equal(n.avisos.length, 0); assert.equal(n.estados.at(-1).status, 'error');
 });
 
-test('web push se muestra con portal activo otra web o sin ventanas y no añade botones', async () => {
-    for (const ventanas of [[], [{url: 'https://otra-web.test', focused: true, visibilityState: 'visible'}],
-        [{url: 'https://labinvepn.org/dashboard', focused: true, visibilityState: 'visible', postMessage() {}}]]) {
-        const listeners = {}; const mostradas = [];
+test('web push presenta el aviso nativo antes de informar a la bandeja activa', async () => {
+    for (const [url, activa] of [[null, false], ['https://otra-web.test', false],
+        ['https://labinvepn.org/dashboard', true], ['https://labinvepn.org/depositos/ingreso/123/contenido', true]]) {
+        const listeners = {};
+        const mostradas = [];
+        const mensajes = [];
+        const ventanas = url ? [{url, focused: true, visibilityState: 'visible', postMessage(mensaje) {
+            assert.equal(mostradas.length, 1);
+            mensajes.push(mensaje);
+        }}] : [];
         const clientes = {async matchAll() {return ventanas;}};
         const self = {location: {origin: 'https://labinvepn.org'}, clients: clientes,
             addEventListener: (nombre, fn) => listeners[nombre] = fn,
@@ -123,5 +129,10 @@ test('web push se muestra con portal activo otra web o sin ventanas y no añade 
         assert.equal(mostradas.length, 1); assert.equal(mostradas[0][1].actions.length, 0);
         assert.equal(mostradas[0][1].body, 'Revisión pendiente.');
         assert.equal(mostradas[0][1].data.url, '/dashboard');
+        assert.equal(mensajes.length, activa ? 1 : 0);
+        if (activa) {
+            assert.equal(mensajes[0].nativa, true);
+            assert.equal(mensajes[0].notificationId, 'evento-1');
+        }
     }
 });

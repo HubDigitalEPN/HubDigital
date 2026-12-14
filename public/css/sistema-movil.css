@@ -2,7 +2,11 @@
 .hub-navegacion-movil,
 .hub-inicio-movil,
 .hub-cuenta-movil,
-.hub-cerrar-menu-movil,
+.hub-avisos-cerrar,
+.hub-acta-folio,
+.hub-acta-archivo__control,
+.hub-etapa-movil,
+.hub-etapa-movil--solo-telefono,
 .hub-acceso-marca,
 .hub-acceso-portal,
 .hub-acceso-recuperar-movil,
@@ -16,6 +20,23 @@
 .hub-resumen-tecnico, .hub-resumen-tecnico__contenido { display: contents; }
 
 @media (min-width: 768px) {
+    dialog.hub-hoja-accion[open] {
+        position: static;
+        width: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        overflow: visible;
+    }
+
+    .hub-hoja-accion > .hub-hoja-movil__cabecera { display: none; }
+    .hub-acta-editor__error { margin-block-start: 12px; }
+    #hub-firma-acta > * + * { margin-block-start: 12px; }
+    .hub-recepcion-detalle > summary { display: none; }
     .hub-recepcion-form .hub-recepcion-codigo { grid-column: 1; grid-row: 1; }
     .hub-recepcion-form .hub-recepcion-escanear { grid-column: 2; grid-row: 1; }
     .hub-recepcion-form .hub-recepcion-abrir { grid-column: 3; grid-row: 1; }
@@ -29,10 +50,13 @@
         --hub-movil-secundario: #50657c;
         --hub-movil-borde: #dee7f1;
         --hub-movil-azul: #174a9a;
+        --hub-movil-enlace: #174a9a;
+        --hub-movil-peligro: #a02032;
         --hub-movil-seleccion: #e8f0fc;
+        --hub-movil-encabezado: 52px;
         --hub-movil-radio: 14px;
-        --hub-movil-margen: clamp(14px, 5vw, 20px);
-        --hub-movil-navegacion: 68px;
+        --hub-movil-margen: clamp(12px, 4vw, 18px);
+        --hub-movil-navegacion: 60px;
         background: var(--hub-movil-fondo);
         color: var(--hub-movil-tinta);
     }
@@ -44,6 +68,8 @@
         --hub-movil-secundario: #b8c8db;
         --hub-movil-borde: #324960;
         --hub-movil-seleccion: #233e59;
+        --hub-movil-enlace: #c5ddff;
+        --hub-movil-peligro: #ffc4cb;
     }
 
     .hub-sistema .hub-app-topbar {
@@ -53,7 +79,7 @@
         display: flex;
         flex-wrap: nowrap;
         align-items: center;
-        min-height: calc(60px + env(safe-area-inset-top, 0px));
+        min-height: calc(var(--hub-movil-encabezado) + env(safe-area-inset-top, 0px));
         padding: env(safe-area-inset-top, 0px) var(--hub-movil-margen) 0;
         border-color: var(--hub-movil-borde);
         background: var(--hub-movil-superficie);
@@ -64,57 +90,26 @@
         display: none;
     }
 
-    .hub-sistema .hub-sidebar-collapse-control,
+    .hub-sistema .hub-app-sidebar,
     .hub-sistema .hub-informacion-escritorio,
-    .hub-sistema main:has(> .hub-recepcion) > .hub-global-breadcrumb { display: none; }
-
-    .hub-cerrar-menu-movil {
-        display: grid;
-        place-items: center;
-        width: 44px;
-        height: 44px;
-        margin-inline-start: auto;
-        color: var(--hub-movil-tinta);
-        cursor: pointer;
-    }
-
-    .hub-sistema .hub-app-sidebar {
-        background: var(--hub-movil-superficie);
-        border-color: var(--hub-movil-borde);
-        color: var(--hub-movil-tinta);
-        padding-top: max(14px, env(safe-area-inset-top, 0px));
-    }
-
-    .hub-sistema .hub-app-sidebar :is(.hub-sidebar-collapse-label, .hub-sidebar-logo, .hub-sidebar-utility, [data-test="logout-button"], [data-flux-sidebar-item], ui-disclosure > button) {
-        min-height: 44px;
-        color: var(--hub-movil-tinta) !important;
-    }
-
-    .hub-sistema .hub-app-sidebar :is([data-flux-sidebar-item], ui-disclosure > button) svg {
-        color: var(--hub-movil-secundario) !important;
-    }
-
-    .hub-sistema .hub-app-sidebar .hub-sidebar-utilities {
-        border-color: var(--hub-movil-borde);
-        background: var(--hub-movil-superficie);
-        box-shadow: none !important;
-    }
-
-    .hub-sistema .hub-app-sidebar :is([data-current], [data-flux-sidebar-item]:hover, ui-disclosure > button:hover) { background: var(--hub-movil-seleccion); }
+    .hub-sistema:has(.hub-retorno-movil) [data-flux-main] .hub-global-breadcrumb,
+    .hub-sistema [data-flux-main]:has(> .hub-recepcion) > .hub-global-breadcrumb { display: none; }
 
     .hub-marca-app {
         display: inline-flex;
         align-items: center;
         min-width: 0;
-        gap: 10px;
+        gap: 8px;
+        min-height: 44px;
         color: var(--hub-movil-tinta);
         text-decoration: none;
     }
 
-    .hub-marca-app__icono { width: 28px; height: 28px; color: var(--hub-movil-azul); }
+    .hub-marca-app__icono { width: 24px; height: 24px; flex: none; color: var(--hub-movil-enlace); }
     .hub-marca-app > span:last-child { display: grid; gap: 1px; min-width: 0; line-height: 1.15; }
-    .hub-marca-app strong { font-size: 1.125rem; font-weight: 700; letter-spacing: -.035em; }
+    .hub-marca-app strong { font-size: 1rem; font-weight: 700; letter-spacing: -.02em; }
     .hub-marca-app small { color: var(--hub-movil-secundario); font-size: .75rem; }
+    .hub-retorno-movil { color: var(--hub-movil-enlace); }
 
     .hub-sistema .hub-app-topbar .hub-mobile-actions {
         flex: 0 0 auto;
@@ -123,7 +118,7 @@
         color: var(--hub-movil-tinta);
     }
 
-    .hub-app-campana button { min-width: 44px; min-height: 44px; color: var(--hub-movil-tinta); }
+    .hub-app-campana > [data-hub-notification-root] > button { min-width: 44px; min-height: 44px; color: var(--hub-movil-tinta); }
 
     .hub-sistema .hub-in-app-toast-tray {
         inset: auto var(--hub-movil-margen) calc(var(--hub-movil-navegacion) + env(safe-area-inset-bottom, 0px) + 8px);
@@ -140,9 +135,126 @@
     .hub-sistema .hub-in-app-toast-tray .hub-in-app-toast { flex: none; box-shadow: 0 4px 12px rgb(20 43 69 / 15%); }
     .hub-sistema .hub-in-app-toast__close { min-width: 44px; min-height: 44px; }
 
-    .hub-sistema main[data-flux-main] {
+    .hub-sistema [data-flux-main] {
         min-width: 0;
-        padding-bottom: calc(var(--hub-movil-navegacion) + env(safe-area-inset-bottom, 0px) + 16px);
+        --hub-main-margen: var(--hub-movil-margen);
+        --hub-main-padding: 10px var(--hub-main-margen) calc(var(--hub-movil-navegacion) + env(safe-area-inset-bottom, 0px) + 16px);
+    }
+
+    .hub-sistema [data-flux-main]:has(> :is(.hub-workspace, .hub-inicio-movil)) { --hub-main-margen: 0px; }
+    .hub-sistema [data-flux-main] > .hub-global-breadcrumb { margin-block-end: 6px; padding-inline: var(--hub-movil-margen); }
+    .hub-sistema [data-flux-main] :is(input, select, textarea, button, [role="button"]) {
+        scroll-margin-block-end: calc(var(--hub-movil-navegacion) + env(safe-area-inset-bottom, 0px) + 16px);
+    }
+
+    .hub-sistema:has(dialog.hub-hoja-movil:modal, dialog.hub-account-settings-modal:modal) { overflow: hidden; }
+
+    .hub-sistema dialog.hub-hoja-movil[open],
+    .hub-sistema dialog.hub-account-settings-modal[open] {
+        position: fixed;
+        inset: auto 0 0;
+        box-sizing: border-box;
+        width: min(100%, 36rem);
+        min-width: 0;
+        max-width: 100%;
+        max-height: min(76dvh, 40rem);
+        margin: 0 auto;
+        padding: 0;
+        border: 1px solid var(--hub-movil-borde);
+        border-bottom: 0;
+        border-radius: 20px 20px 0 0;
+        background: var(--hub-movil-superficie);
+        color: var(--hub-movil-tinta);
+        box-shadow: 0 -12px 36px rgb(10 23 40 / 24%);
+        overscroll-behavior: contain;
+    }
+
+    .hub-sistema dialog.hub-hoja-movil[open] { display: flex; flex-direction: column; overflow: hidden; }
+    .hub-sistema dialog.hub-hoja-movil::backdrop,
+    .hub-sistema dialog.hub-account-settings-modal::backdrop { background: rgb(10 23 40 / 56%); }
+
+    .hub-hoja-movil__cabecera {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex: none;
+        min-height: 52px;
+        padding: 10px var(--hub-movil-margen);
+        border-bottom: 1px solid var(--hub-movil-borde);
+    }
+
+    .hub-hoja-movil__cabecera h2 { color: var(--hub-movil-tinta); font: 700 1.125rem/1.25 var(--font-sans); }
+
+    .hub-hoja-movil__contenido {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .hub-hoja-movil__pie {
+        flex: none;
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        padding: 6px var(--hub-movil-margen) max(8px, env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--hub-movil-borde);
+        background: var(--hub-movil-superficie);
+    }
+
+    .hub-hoja-movil__cerrar {
+        min-height: 44px;
+        padding-inline: 16px;
+        border-radius: 10px;
+        background: var(--hub-movil-seleccion);
+        color: var(--hub-movil-enlace);
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .hub-sistema dialog.hub-hoja-accion[open]:not(:modal) { display: none; }
+    .hub-sistema dialog.hub-hoja-accion:modal {
+        bottom: var(--hub-teclado, 0px);
+        max-height: min(calc(var(--hub-alto-visible, 100dvh) - 8px), 40rem);
+    }
+
+    .hub-hoja-accion__campos { padding: 12px var(--hub-movil-margen); }
+    .hub-hoja-accion :is(input, textarea) { scroll-margin: 4px; font-size: 1rem; }
+    .hub-hoja-accion :is(input:not([type="hidden"]), button),
+    .hub-etapa-movil :is(a, button), .hub-recepcion-estado :is(a, button), .hub-contenido-form button { min-height: 44px; }
+    .hub-hoja-accion .hub-hoja-movil__pie > :is(a, button) { flex: 1 1 auto; }
+    .hub-hoja-accion .hub-hoja-movil__cabecera h2:focus { outline: none; }
+    .hub-hoja-accion .hub-hoja-movil__cerrar:disabled { opacity: .6; cursor: default; }
+
+    .hub-menu-movil__lista { padding: 6px var(--hub-movil-margen); }
+
+    .hub-menu-movil__fila {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        color: var(--hub-movil-tinta);
+        font: 600 .9375rem/1.3 var(--font-sans);
+        text-align: start;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .hub-menu-movil__fila svg { width: 20px; height: 20px; flex: none; color: currentColor; }
+    .hub-menu-movil__fila span { min-width: 0; overflow-wrap: anywhere; }
+    .hub-menu-movil__fila:hover, .hub-menu-movil__fila[aria-current="page"] { background: var(--hub-movil-seleccion); color: var(--hub-movil-enlace); }
+    .hub-menu-movil__fila[aria-current="page"] { font-weight: 750; }
+    .hub-menu-movil__fila::marker, .hub-menu-movil__fila::-webkit-details-marker { display: none; content: ''; }
+    .hub-menu-movil__hijo { padding-inline-start: 23px; font-weight: 500; }
+    .hub-menu-movil__flecha { margin-inline-start: auto; }
+    .hub-menu-movil__grupo[open] .hub-menu-movil__flecha { transform: rotate(180deg); }
+    .hub-sistema :is(.hub-hoja-movil, .hub-navegacion-movil, .hub-app-topbar) :focus-visible {
+        outline: 2px solid var(--hub-movil-enlace);
+        outline-offset: -2px;
     }
 
     .hub-navegacion-movil {
@@ -175,18 +287,15 @@
         cursor: pointer;
         text-align: center;
         text-decoration: none;
-        font: 550 .75rem/1.1 var(--font-sans);
+        font: 600 .8125rem/1.12 var(--font-sans);
     }
 
     .hub-navegacion-movil :is(a, button) svg { width: 22px; height: 22px; }
     .hub-navegacion-movil :is([aria-current="page"], [aria-expanded="true"]) {
         background: var(--hub-movil-seleccion);
-        color: var(--hub-movil-azul);
+        color: var(--hub-movil-enlace);
         font-weight: 700;
     }
-
-    .dark .hub-navegacion-movil :is([aria-current="page"], [aria-expanded="true"]) { color: #bfdaff; }
-    .hub-navegacion-movil :focus-visible { outline: 2px solid var(--hub-movil-azul); outline-offset: -2px; }
 
     .hub-inicio-movil {
         display: grid;
@@ -258,7 +367,169 @@
     .hub-resumen-tecnico__contenido[data-abierto="false"] { display: none; }
 
     .hub-cuenta-movil { display: grid; gap: 10px; }
-    .hub-account-settings-modal { overscroll-behavior: contain; }
+    .hub-sistema dialog.hub-account-settings-modal[open] {
+        overflow-y: auto;
+        background: var(--hub-movil-superficie) !important;
+        border-color: var(--hub-movil-borde) !important;
+    }
+
+    .hub-cuenta-contenido { padding: 14px var(--hub-movil-margen) 12px; }
+    .hub-cuenta-contenido > * + * { margin-block-start: 12px; }
+    .hub-cuenta-cabecera { padding-block-end: 12px; }
+    .hub-cuenta-cabecera h2 { color: var(--hub-movil-tinta); font-size: 1.125rem; }
+    .hub-cuenta-panel { min-height: 0; gap: 12px; }
+    .hub-cuenta-panel h3 { color: var(--hub-movil-tinta); font-size: 1rem; }
+    .hub-cuenta-panel #settings-danger-title { color: var(--hub-movil-peligro); }
+    .hub-cuenta-panel .hub-settings-rail { padding-block-end: 8px; overflow: visible; }
+    .hub-cuenta-panel .hub-settings-rail__item {
+        flex: 1 1 0;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-width: 0;
+        min-height: 46px;
+        padding: 6px 4px;
+        border: 0;
+        border-radius: 10px;
+        color: var(--hub-movil-tinta);
+    }
+    .hub-cuenta-panel .hub-settings-rail__item strong { color: inherit; font-size: .8125rem; }
+    .hub-cuenta-panel .hub-settings-rail__item svg { width: 17px; height: 17px; flex: none; }
+    .hub-cuenta-panel .hub-settings-rail__item[aria-current="page"] { background: var(--hub-movil-seleccion); color: var(--hub-movil-enlace); }
+    .hub-cuenta-panel .hub-settings-rail__item--danger { display: none; }
+    .hub-cuenta-eliminar { min-height: 44px; justify-content: start; color: var(--hub-movil-peligro); cursor: pointer; }
+    .hub-cuenta-movil :is(a, .hub-appearance-choice[data-selected="true"]) { color: var(--hub-movil-enlace); }
+    .hub-cuenta-movil.hub-hoja-movil__pie { position: sticky; bottom: 0; display: flex; justify-content: space-between; }
+    .hub-cuenta-salir { min-height: 44px; color: var(--hub-movil-peligro); font-weight: 650; cursor: pointer; }
+    .hub-account-settings-modal [data-flux-modal-close]:has(button[aria-label="Close modal"]) { display: none; }
+
+    .hub-avisos-lista { max-height: none; }
+    .hub-avisos-permiso { flex: none; border-color: var(--hub-movil-borde); background: var(--hub-movil-fondo); }
+    .hub-sistema .hub-avisos-enlace { min-height: 44px; color: var(--hub-movil-enlace); font-size: .875rem; }
+    .hub-avisos-permiso p { color: var(--hub-movil-secundario); font-size: .8125rem; }
+    .hub-avisos-fila { border-color: var(--hub-movil-borde); }
+    .hub-avisos-fila:hover, .hub-avisos-fila[data-no-leida] { background: var(--hub-movil-seleccion); }
+    .hub-avisos-fila p:first-child { color: var(--hub-movil-tinta); }
+    .hub-avisos-fila p:last-child { color: var(--hub-movil-secundario); }
+    .hub-avisos-fila svg { color: var(--hub-movil-enlace); }
+    .hub-avisos-pie > :is(button, form) { width: auto; margin: 0; }
+    .hub-avisos-pie .hub-avisos-vaciar { min-height: 44px; margin-inline-end: auto; color: var(--hub-movil-peligro); }
+    .hub-avisos-cerrar { display: inline-flex; align-items: center; }
+
+    .hub-recepcion-detalle > summary {
+        padding: 10px 12px;
+        border: 1px solid var(--hub-movil-borde);
+        border-radius: 10px;
+        background: var(--hub-movil-superficie);
+        color: var(--hub-movil-tinta);
+        cursor: pointer;
+        line-height: 24px;
+        font-weight: 650;
+    }
+
+    .hub-recepcion-detalle[open] > summary { margin-block-end: 8px; }
+    .hub-recepcion-detalle a { color: var(--hub-movil-enlace); }
+
+    .hub-sistema:has(.hub-retorno-movil) .hub-acta-recepcion > .hub-form-breadcrumbs { display: none; }
+    .hub-etapa-movil--solo-telefono { display: revert; }
+    button.hub-etapa-movil--solo-telefono { display: inline-flex; }
+    .hub-sistema .hub-etapa-movil--solo-escritorio { display: none; }
+    .hub-acta-cabecera { order: -5; }
+    .hub-acta-folio { display: block; color: var(--hub-movil-secundario); font-size: .875rem; }
+    :is(.hub-acta-recepcion, .hub-recepcion-flujo, .hub-contenido-flujo).hub-workspace {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 10px var(--hub-movil-margen) 16px;
+    }
+
+    :is(.hub-acta-recepcion, .hub-recepcion-flujo, .hub-contenido-flujo) > * { margin-block: 0; }
+    :is(.hub-acta-recepcion, .hub-recepcion-flujo, .hub-contenido-flujo) h1 {
+        color: var(--hub-movil-tinta);
+        font: 750 1.5rem/1.16 var(--font-sans);
+        letter-spacing: -.025em;
+    }
+
+    .hub-etapa-movil {
+        order: -4;
+        display: grid;
+        gap: 8px;
+        padding: 14px;
+        border: 1px solid var(--hub-movil-borde);
+        border-radius: var(--hub-movil-radio);
+        background: var(--hub-movil-superficie);
+    }
+
+    .hub-etapa-movil h2 { font: 750 1.2rem/1.15 var(--font-sans); color: var(--hub-movil-tinta); }
+    .hub-etapa-movil p { font-size: .875rem; color: var(--hub-movil-secundario); }
+    .hub-etapa-movil__progreso, .hub-etapa-movil__estado, .hub-acta-editor__paso {
+        color: var(--hub-movil-enlace);
+        font-size: .8125rem;
+        font-weight: 700;
+    }
+
+    .hub-etapa-movil .hub-etapa-movil__progreso { color: var(--hub-movil-enlace); }
+    .hub-etapa-movil__estado { order: -4; }
+    .hub-etapa-movil__acta-firmada { order: -3; }
+    .hub-etapa-movil__opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .hub-etapa-movil__opciones :is(a, button) { min-width: 0; padding-inline: 6px; }
+
+    .hub-acta-editor, .hub-acta-firmador, .hub-acta-firmador__cuerpo { display: contents; }
+    .hub-acta-editor > summary, .hub-acta-editor__papel legend,
+    .hub-acta-editor__guardar[data-paso-final="false"] { display: none; }
+    .hub-acta-editor__form, .hub-recepcion-formulario {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    :is(.hub-acta-editor__form, .hub-recepcion-formulario) > * { margin-block: 0; }
+    .hub-acta-editor__paso, .hub-acta-editor__error { padding: 8px var(--hub-movil-margen) 0; }
+    .hub-acta-editor__error { padding-block-end: 8px; }
+    .hub-acta-editor__papel {
+        border: 0;
+        padding: 10px var(--hub-movil-margen);
+        background: var(--hub-movil-superficie);
+        box-shadow: none;
+    }
+
+    .hub-acta-editor__papel > [data-paso-borrador] { margin: 0; }
+    .hub-acta-editor__papel > [data-activo="false"] { display: none; }
+    .hub-acta-editor__material { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hub-acta-editor__material > :first-of-type { grid-column: 1 / -1; }
+    .hub-acta-editor__papel [wire\:model="borrador.introduccion"] { max-height: 7rem; }
+    .hub-acta-credencial { border-color: var(--hub-movil-borde); background: var(--hub-movil-fondo); color: var(--hub-movil-tinta); }
+    .hub-acta-archivo { position: relative; }
+    .hub-acta-archivo input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .hub-acta-archivo__control {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 8px 12px;
+        border: 1px solid var(--hub-movil-borde);
+        border-radius: 10px;
+        background: var(--hub-movil-seleccion);
+        color: var(--hub-movil-enlace);
+        font-weight: 650;
+    }
+
+    .hub-acta-archivo__control span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hub-acta-archivo:focus-within .hub-acta-archivo__control { outline: 2px solid var(--hub-movil-enlace); outline-offset: 2px; }
+
+    .hub-recepcion-flujo > header { order: -5; }
+    .hub-recepcion-estado { order: -3; }
+    .hub-contenido-flujo > header { order: -5; }
+    .hub-contenido-form { order: -4; background: var(--hub-movil-superficie); }
+    .hub-contenido-consulta { display: flex; align-items: center; min-height: 44px; color: var(--hub-movil-enlace); }
+    .hub-contenido-observacion { padding-block: 0; }
+    .hub-contenido-observacion > summary { min-height: 44px; padding-block: 10px; color: var(--hub-movil-enlace); }
+    .hub-contenido-observacion > p { padding-block-end: 10px; }
+    .hub-contenido-respuestas [role="radiogroup"] { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+    .hub-contenido-respuestas label { min-height: 44px; }
 
     .hub-recepcion .hub-recepcion-titulo-escritorio, .hub-recepcion .hub-recepcion-cabecera { display: none; }
     .hub-recepcion .hub-recepcion-titulo-movil { display: block; }

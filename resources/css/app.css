@@ -602,7 +602,7 @@ html body .portal-chat-shell .portal-chat-composer input { min-block-size: 2.75r
    estructura ni alterar los flujos curatoriales. */
 [data-flux-main] {
     background: var(--color-bg-main);
-    padding: .375rem !important;
+    padding: var(--hub-main-padding, .375rem) !important;
 }
 
 @media (min-width: 1024px) {

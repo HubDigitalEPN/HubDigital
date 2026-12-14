@@ -2,6 +2,7 @@ import { showNotification } from './hub-notifications';
 
 const SELECTOR = '[data-hub-notification-id]';
 const TOAST_STORAGE_KEY = 'hubdigital:in-app-notifications-v3';
+const NATIVE_STORAGE_KEY = 'hubdigital:native-notifications-v1';
 const MAX_REMEMBERED_NOTIFICATIONS = 80;
 const CONFIG_URL = '/pwa/configuracion';
 const SUBSCRIPTIONS_URL = '/pwa/suscripciones';
@@ -48,7 +49,9 @@ function presentarLote(componentId, lote, avisos) {
     const entrega = { componentId, lote, avisos, presentados: new Set(), confirmacion: null };
     entregasPorComponente.set(componentId, entrega);
     avisos.forEach((aviso) => {
-        if (showInAppToast(aviso)) entrega.presentados.add(aviso.recordId);
+        if ((esPantallaMovil() && wasRemembered(NATIVE_STORAGE_KEY, aviso.eventId)) || showInAppToast(aviso)) {
+            entrega.presentados.add(aviso.recordId);
+        }
     });
     if (entrega.presentados.size === 0) {
         avisos.forEach((aviso) => enMemoria.delete(aviso.recordId));
@@ -89,6 +92,9 @@ function showInAppToast(aviso) {
     return true;
 }
 
+function esPantallaMovil() {
+    return document.body?.classList.contains('hub-sistema') && window.matchMedia('(max-width: 767px)').matches;
+}
 
 function rememberedIds(key) {
     try {
@@ -225,6 +231,12 @@ document.addEventListener('DOMContentLoaded', () => { observe(); status().catch(
 document.addEventListener('livewire:navigated', observe);
 navigator.serviceWorker?.addEventListener('message', (event) => {
     if (event.data?.type !== 'hubdigital-push-pendiente') return;
+    const { notificationId, nativa } = event.data;
+    if (nativa && notificationId && esPantallaMovil()) {
+        const id = String(notificationId);
+        remember(NATIVE_STORAGE_KEY, id);
+        document.querySelector(`[data-hub-in-app-toast-id="${CSS.escape(id)}"] .hub-in-app-toast__close`)?.click();
+    }
     const componentId = document.querySelector('[data-hub-notification-root]')?.closest('[wire\\:id]')?.getAttribute('wire:id');
     const component = componentId && window.Livewire?.find ? window.Livewire.find(componentId) : null;
     component?.call('refrescarEntregas').then(scan).catch(() => {});

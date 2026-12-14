@@ -1,5 +1,6 @@
 import { Livewire } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import './hubdigital-firmador';
+import './hub-acciones-moviles';
 import { crearLov } from './hubdigital-lov';
 import './pwa-notifications';
 import './pwa-install';

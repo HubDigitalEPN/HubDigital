@@ -1060,6 +1060,26 @@ export async function comprobarUIFocal(caso) {
         checks.fecha=pantalla.textContent.includes('hora de Ecuador')&&pantalla.textContent.includes('Frascos previstos');
         checks.pwa=!!q('link[rel="manifest"]')&&window.isSecureContext;
         checks.movil=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
+        if (innerWidth<=767) {
+            const abrir=pantalla.querySelector('[aria-controls="hub-recibir-lote"]');
+            const hoja=q('#hub-recibir-lote');
+            const detalles=pantalla.querySelector('details.hub-recepcion-detalle');
+            const alAlcance=(e,limite=innerHeight)=>{
+                const r=e.getBoundingClientRect();
+                return r.width>0&&r.height>=44&&r.top>=0&&r.bottom<=limite&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+            };
+            checks.movil&&=!!detalles&&!detalles.open&&!hoja.open&&alAlcance(abrir,q('.hub-navegacion-movil').getBoundingClientRect().top);
+            abrir.focus();
+            abrir.click();
+            await wait(()=>hoja.matches(':modal'));
+            checks.movil&&=alAlcance(aceptar.querySelector('[wire\\:model="frascosRecibidos"]'))&&alAlcance(aceptar.querySelector('button[type="submit"]'));
+            hoja.querySelector('.hub-hoja-movil__cerrar').click();
+            await wait(()=>!hoja.open);
+            checks.movil&&=document.activeElement===abrir;
+            detalles?.querySelector('summary')?.click();
+            checks.movil&&=!!detalles?.open;
+            detalles?.querySelector('summary')?.click();
+        }
         metrics={ancho:innerWidth,alto:innerHeight};
     } else if(caso==='acceso_movil') {
         const marca=q('.hub-acceso-marca');
@@ -1076,9 +1096,24 @@ export async function comprobarUIFocal(caso) {
         metrics={ancho:innerWidth,alto:innerHeight};
     } else if(caso==='app_movil') {
         const nav=q('.hub-navegacion-movil');
-        const marco=()=>q('.hub-marca-app').getClientRects().length>0&&nav.getClientRects().length>0;
+        const esHoja=(d)=>{
+            const area=d.getBoundingClientRect();
+            return d.matches(':modal')&&Math.abs(area.bottom-innerHeight)<2&&area.height<=innerHeight*.77+1;
+        };
+        const luminancia=(color)=>color.match(/\d+(?:\.\d+)?/g).slice(0,3).map(valor=>{
+            const canal=Number(valor)/255;
+            return canal<=.04045?canal/12.92:((canal+.055)/1.055)**2.4;
+        }).reduce((suma,canal,i)=>suma+canal*[.2126,.7152,.0722][i],0);
+        const legible=(elemento,superficie)=>{
+            const estilo=getComputedStyle(elemento);
+            const fondo=estilo.backgroundColor==='rgba(0, 0, 0, 0)'?getComputedStyle(superficie).backgroundColor:estilo.backgroundColor;
+            const niveles=[luminancia(estilo.color),luminancia(fondo)];
+            return (Math.max(...niveles)+.05)/(Math.min(...niveles)+.05)>=4.5;
+        };
         const cuenta=all('.hub-navegacion-movil button').find(b=>b.innerText.trim()==='Cuenta');
-        checks.marco=marco()&&nav.querySelector('[aria-current="page"]').innerText.trim()==='Inicio';
+        checks.marco=q('.hub-marca-app').getClientRects().length>0&&nav.getClientRects().length>0
+            && nav.querySelector('[aria-current="page"]').innerText.trim()==='Inicio'
+            && parseFloat(getComputedStyle(q('[data-flux-main]')).paddingBottom)>=nav.getBoundingClientRect().height;
         checks.inicio=location.pathname==='/dashboard'&&q('.hub-inicio-movil h1').innerText==='Inicio'
             && q('.hub-inicio-movil__principal').pathname==='/prestamos/receptor/depositos';
         const avisos=Array.from({length:3},(_,i)=>window.hubNotify({id:`qa-aviso-movil-${i}`,message:'Vista temporal de un aviso de recepción para la comprobación local.'}));
@@ -1087,51 +1122,122 @@ export async function comprobarUIFocal(caso) {
         checks.avisos=area.bottom<=nav.getBoundingClientRect().top&&area.height<=innerHeight*.28+1
             && bandeja.scrollHeight>bandeja.clientHeight&&area.top>q('.hub-inicio-movil__principal').getBoundingClientRect().bottom;
         avisos.forEach(aviso=>aviso.querySelector('.hub-in-app-toast__close').click());
+        q('.hub-app-campana button[aria-label="Notificaciones"]').click();
+        const panelAvisos=q('#hub-avisos-panel');
+        await wait(()=>panelAvisos.open);
+        checks.avisos&&=esHoja(panelAvisos)&&legible(panelAvisos.querySelector('h2'),panelAvisos);
+        panelAvisos.querySelector('[aria-label="Cerrar notificaciones"]').click();
+        await wait(()=>!panelAvisos.open);
         cuenta.click();
         await wait(()=>all('dialog[open]').some(d=>d.innerText.includes('Configuración de cuenta')));
         const dialogo=all('dialog[open]').find(d=>d.innerText.includes('Configuración de cuenta'));
-        checks.cuenta=all('dialog[open] button').some(b=>b.innerText.trim()==='Roles');
-        const cerrar=[...dialogo.querySelectorAll('button')].find(b=>b.closest('dialog')===dialogo&&b.getAttribute('aria-label')==='Cerrar ventana');
+        await wait(()=>esHoja(dialogo));
+        const salir=dialogo.querySelector('[data-hub-logout-movil]')?.getBoundingClientRect();
+        checks.cuenta=[...dialogo.querySelectorAll('button')].some(b=>b.innerText.trim()==='Roles')
+            && !!salir?.height && salir.bottom<=innerHeight;
+        const cerrar=dialogo.querySelector('[aria-label="Cerrar configuración de cuenta"]');
         if(!cerrar)throw Error('No aparece el botón para cerrar la configuración de cuenta.');
         cerrar.click();
         await wait(()=>!dialogo.open);
         const abrirMenu=q('[data-hub-menu-movil]');
+        abrirMenu.focus();
         abrirMenu.click();
-        await wait(()=>abrirMenu.getAttribute('aria-expanded')==='true');
-        checks.menu=!q('#hub-menu-principal').inert;
-        q('.hub-cerrar-menu-movil').click();
-        await wait(()=>abrirMenu.getAttribute('aria-expanded')==='false');
-        nav.querySelector('a[href$="/prestamos/receptor/depositos"]').click();
+        const hoja=q('#hub-menu-movil');
+        await wait(()=>hoja.open&&abrirMenu.getAttribute('aria-expanded')==='true');
+        checks.menu=esHoja(hoja)&&q('#hub-menu-principal').inert&&!q('#hub-menu-principal').getClientRects().length;
+        hoja.querySelectorAll('details').forEach(grupo=>{grupo.open=true;});
+        const contrasteMenu=()=>[...hoja.querySelectorAll('.hub-menu-movil__fila')].filter(e=>e.getClientRects().length).every(e=>legible(e,hoja));
+        const html=document.documentElement, oscuro=html.classList.contains('dark');
+        try {
+            html.classList.remove('dark');
+            await frame();
+            const claro=contrasteMenu();
+            html.classList.add('dark');
+            await frame();
+            checks.contraste=claro&&contrasteMenu();
+        } finally {html.classList.toggle('dark',oscuro);}
+        hoja.querySelector('[aria-label="Cerrar menú"]').click();
+        await wait(()=>!hoja.open&&abrirMenu.getAttribute('aria-expanded')==='false');
+        checks.menu&&=document.activeElement===abrirMenu;
+        abrirMenu.click();
+        const enlace=hoja.querySelector('a[href$="/prestamos/receptor/depositos"]');
+        if(!enlace?.getClientRects().length)enlace?.closest('details')?.querySelector('summary').click();
+        enlace.click();
         await wait(()=>location.pathname==='/prestamos/receptor/depositos'&&q('.hub-recepcion-escanear'));
         const escaner=q('.hub-recepcion-escanear');
         const codigo=q('#codigo-qr-recepcion');
         checks.recepcion=!escaner.disabled&&escaner.innerText.trim()==='Escanear QR'
             && escaner.getBoundingClientRect().bottom<codigo.getBoundingClientRect().top
-            && q('.hub-navegacion-movil [aria-current="page"]').innerText.trim()==='Recepción';
+            && q('.hub-navegacion-movil [aria-current="page"]').innerText.trim()==='Recepción'&&!q('#hub-menu-movil').open;
         checks.ajuste=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
         metrics={ancho:innerWidth,alto:innerHeight};
     } else if(caso==='acta_editable') {
         await wait(()=>q('form[wire\\:submit="generar"]'));
         const formulario=q('form[wire\\:submit="generar"]');
-        const editor=formulario.closest('details');editor.open=true;
+        const movil=innerWidth<=767;
+        const alAlcance=(e,limite=innerHeight)=>{
+            const r=e.getBoundingClientRect();
+            return r.width>0&&r.height>=44&&r.top>=0&&r.bottom<=limite&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        };
+        const limite=movil?q('.hub-navegacion-movil').getBoundingClientRect().top:innerHeight;
+        const editor=formulario.closest('details');
+        const grupos=[...formulario.querySelectorAll('[data-paso-borrador]')];
+        const fuenteAnterior=q('iframe[title="Vista previa del PDF para firma"]')?.src;
+        const proyecto='Validación local PWA y acta';
+        const proyectoNuevo=model('borrador.proyecto','textarea')?.value===proyecto ? proyecto+' · revisión' : proyecto;
         checks.editor=[...formulario.querySelectorAll('input,textarea')].filter(campo=>campo.getAttribute('wire:model')?.startsWith('borrador.')).length>=12;
-        checks.orden=formulario.innerText.indexOf('Proyecto')<formulario.innerText.indexOf('Material recibido')&&formulario.innerText.indexOf('Localidad')<formulario.innerText.indexOf('Nota');
-        fillModel('borrador.proyecto','Validación local PWA y acta');
+        checks.orden=formulario.textContent.indexOf('Proyecto')<formulario.textContent.indexOf('Material recibido')
+            &&formulario.textContent.indexOf('Localidad')<formulario.textContent.indexOf('Nota');
+        const hoja=editor.querySelector('#hub-borrador-acta');
+        if(movil){
+            const abrir=q('[aria-controls="hub-borrador-acta"]');
+            checks.pasos=alAlcance(abrir,limite)&&!hoja.open;
+            abrir.click();
+            await wait(()=>hoja.matches(':modal'));
+            const continuar=[...formulario.querySelectorAll('button')].find(b=>b.textContent.trim()==='Continuar');
+            for(let i=0;i<grupos.length;i++){
+                await wait(()=>grupos[i].dataset.activo==='true');
+                checks.pasos&&=grupos.filter(g=>g.getClientRects().length>0).length===1;
+                if(i===1)fillModel('borrador.proyecto',proyectoNuevo);
+                if(i<grupos.length-1) {
+                    checks.pasos&&=alAlcance(continuar);
+                    continuar.click();
+                }
+            }
+            checks.pasos&&=alAlcance(formulario.querySelector('button[type="submit"]'));
+        } else {
+            editor.open=true;
+            await frame();
+            checks.pasos=hoja.open&&!hoja.matches(':modal')&&grupos.every(g=>g.getClientRects().length>0);
+            fillModel('borrador.proyecto',proyectoNuevo);
+        }
         formulario.requestSubmit();
-        await wait(()=>q('iframe[title="Vista previa del PDF para firma"]'));
+        await wait(()=>{const vista=q('iframe[title="Vista previa del PDF para firma"]');return vista&&vista.src!==fuenteAnterior&&!hoja.matches(':modal');});
         const vistaPdf=q('iframe[title="Vista previa del PDF para firma"]');
         checks.pdf=vistaPdf.src.includes('version=');
         const firmador=vistaPdf.closest('[x-data^="hubDigitalFirmador("]');
         const certificado=firmador.querySelector('input[type="file"]');
         const clave=firmador.querySelector('input[type="password"]');
-        const boton=[...firmador.querySelectorAll('button')].find(b=>b.innerText.includes('Firmar electrónicamente'));
+        const boton=[...firmador.querySelectorAll('button')].find(b=>b.textContent.includes('Firmar electrónicamente'));
         checks.firma=!!(certificado && clave && boton && !firmador.querySelector('input[type="checkbox"]'));
         if(checks.firma){
+            if(movil){
+                const acceso=q('.hub-acta-acceso-firma');
+                const vista=q('.hub-etapa-movil__opciones a');
+                const firma=q('#hub-firma-acta');
+                checks.pdf&&=vista.href===vistaPdf.src&&alAlcance(vista,limite)&&!vistaPdf.getClientRects().length;
+                checks.firma&&=alAlcance(acceso,limite)&&!firma.open&&scrollY<2;
+                acceso.focus();
+                acceso.click();
+                await wait(()=>firma.matches(':modal'));
+                checks.firma&&=alAlcance(certificado)&&alAlcance(clave)&&alAlcance(boton);
+            }
             boton.click();
             await wait(()=>Alpine.$data(firmador).error==='Selecciona un certificado .p12 o .pfx.');
             await frame();
-            checks.firma=document.activeElement===certificado;
+            checks.firma&&=document.activeElement===certificado;
         }
+        metrics={ancho:innerWidth,alto:innerHeight};
     } else throw Error('Contrato desconocido.');
     if(caso.startsWith('depositos_') || caso==='captura_dwc') checks.responsive=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
     return {caso,checks,metrics};

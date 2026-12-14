@@ -2,7 +2,18 @@
 @php
     use App\Enums\RolUsuario;
 
-    $entradasMenu = app(\App\Support\MenuLateral::class)->visiblePara(auth()->user()->rolActivo());
+    $rolActivo = auth()->user()->rolActivo();
+    $entradasMenu = app(\App\Support\MenuLateral::class)->visiblePara($rolActivo);
+    $rutasMenu = collect($entradasMenu)->flatMap(fn ($entrada) => $entrada['ruta'] !== null
+        ? [$entrada['ruta']]
+        : array_column($entrada['hijos'], 'ruta'))->filter();
+    $regresoMovil = match (true) {
+        request()->routeIs('depositos.ingreso.*', 'prestamos.receptor.deposito.*') => ['prestamos.receptor.depositos', 'Recepción'],
+        request()->routeIs('prestamos.curador.deposito.*') => ['prestamos.curador.depositos', 'Revisión de depósitos'],
+        request()->routeIs('prestamos.investigador.deposito.*') => ['prestamos.investigador.mis-depositos', 'Mis depósitos'],
+        default => null,
+    };
+    $mostrarRegresoMovil = $regresoMovil && $rutasMenu->contains($regresoMovil[0]);
 @endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
@@ -26,9 +37,6 @@
                 </a>
                 <span class="hub-sidebar-collapse-label">Menú</span>
                 <flux:sidebar.collapse tooltip="Contraer o ampliar menú" class="hub-sidebar-collapse-control" />
-                <button class="hub-cerrar-menu-movil" type="button" aria-label="Cerrar menú" x-data x-on:click="$dispatch('flux-sidebar-toggle')">
-                    <flux:icon name="x-mark" class="size-6" />
-                </button>
             </div>
 
             <flux:sidebar.nav class="hub-sidebar-navigation mt-0 min-h-0 flex-1 overflow-y-auto pb-3 pt-4">
@@ -94,10 +102,17 @@
                      x-data x-on:logo-cabecera-publicado.window="$el.src = $event.detail.url; $el.alt = $event.detail.alt" />
                 <span><strong>Plataforma de Gestión de Información</strong><small>Laboratorio de Invertebrados</small><small>Escuela Politécnica Nacional</small></span>
             </a>
-            <a href="{{ route('dashboard') }}" wire:navigate class="hub-marca-app" aria-label="Inicio de HubDigital">
-                <x-app-logo-icon class="hub-marca-app__icono" />
-                <span><strong>HubDigital</strong><small>{{ auth()->user()->rolActivo()->etiqueta() }}</small></span>
-            </a>
+            @if($mostrarRegresoMovil)
+                <a href="{{ route($regresoMovil[0]) }}" wire:navigate class="hub-marca-app hub-retorno-movil" aria-label="Volver a {{ $regresoMovil[1] }}">
+                    <flux:icon name="chevron-left" class="hub-marca-app__icono" />
+                    <span><strong>{{ $regresoMovil[1] }}</strong><small>{{ $rolActivo->etiqueta() }}</small></span>
+                </a>
+            @else
+                <a href="{{ route('dashboard') }}" wire:navigate class="hub-marca-app" aria-label="Inicio de HubDigital">
+                    <x-app-logo-icon class="hub-marca-app__icono" />
+                    <span><strong>HubDigital</strong><small>{{ $rolActivo->etiqueta() }}</small></span>
+                </a>
+            @endif
 
             <div class="hub-mobile-actions flex items-center justify-end gap-1 text-white">
                 <span class="hub-topbar-identity"><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->rolActivo()->etiqueta() }}</small></span>
@@ -187,7 +202,7 @@
         {{ $slot }}
 
         @auth
-            <x-app-mobile-navigation :entradas="$entradasMenu" />
+            <x-app-mobile-navigation :entradas="$entradasMenu" :rutas="$rutasMenu" />
             <x-account-settings-modal />
         @endauth
 
@@ -195,6 +210,7 @@
         <script>
             (() => {
                 const breakpoint = window.matchMedia('(max-width: 1023px)');
+                const telefono = window.matchMedia('(max-width: 767px)');
 
                 const protectCollapsedSidebar = () => {
                     const sidebar = document.querySelector('[data-flux-sidebar]');
@@ -204,9 +220,8 @@
                     }
 
                     const syncInert = () => {
-                        sidebar.inert = breakpoint.matches
-                            && sidebar.hasAttribute('data-flux-sidebar-collapsed-mobile');
-                        document.querySelector('[data-hub-menu-movil]')?.setAttribute('aria-expanded', String(breakpoint.matches && !sidebar.inert));
+                        sidebar.inert = telefono.matches || (breakpoint.matches
+                            && sidebar.hasAttribute('data-flux-sidebar-collapsed-mobile'));
                     };
 
                     const observer = new MutationObserver(syncInert);
@@ -216,6 +231,7 @@
                     });
 
                     breakpoint.addEventListener('change', syncInert);
+                    telefono.addEventListener('change', syncInert);
                     sidebar.dataset.keyboardGuard = 'ready';
                     syncInert();
                 };

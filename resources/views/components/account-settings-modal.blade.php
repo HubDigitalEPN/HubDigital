@@ -5,8 +5,8 @@
 @endphp
 
 <flux:modal name="account-settings" class="hub-account-settings-modal w-full max-w-5xl" x-data="{ section: 'profile' }">
-    <div class="space-y-6">
-        <header class="flex items-start justify-between gap-5 border-b border-border pb-5">
+    <div class="hub-cuenta-contenido space-y-6">
+        <header class="hub-cuenta-cabecera flex items-start justify-between gap-5 border-b border-border pb-5">
             <div class="flex min-w-0 items-start gap-3">
                 <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-blue-navy text-white shadow-sm">
                     <x-app-logo-icon class="size-7 fill-current" />
@@ -18,7 +18,7 @@
             </div>
         </header>
 
-        <div class="grid min-h-[28rem] gap-6 md:grid-cols-[12rem_minmax(0,1fr)]">
+        <div class="hub-cuenta-panel grid min-h-[28rem] gap-6 md:grid-cols-[12rem_minmax(0,1fr)]">
             <nav class="hub-settings-rail flex gap-2 overflow-x-auto border-b border-border pb-4 md:flex-col md:overflow-visible md:border-b-0 md:border-e md:pb-0 md:pe-5" aria-label="Secciones de configuración">
                 <button type="button" x-on:click="section = 'profile'" x-bind:aria-current="section === 'profile' ? 'page' : null" class="hub-settings-rail__item">
                     <flux:icon name="user" class="size-5" />
@@ -94,6 +94,8 @@
                             </span>
                             <flux:icon name="chevron-right" class="size-5 text-text-secondary transition group-hover:translate-x-0.5" />
                         </a>
+
+                        <button type="button" class="hub-cuenta-movil hub-cuenta-eliminar" x-on:click="section = 'danger'">Eliminar cuenta</button>
                         <a href="{{ route('security.edit') }}" wire:navigate class="group flex items-center gap-4 rounded-xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-bio-green/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bio-green">
                             <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-science-blue/10 text-science-blue">
                                 <flux:icon name="shield-check" class="size-5" />
@@ -119,5 +121,14 @@
                 </section>
             </div>
         </div>
+    </div>
+    <div class="hub-cuenta-movil hub-hoja-movil__pie">
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="hub-cuenta-salir" data-hub-logout-movil>Cerrar sesión</button>
+        </form>
+        <flux:modal.close>
+            <button type="button" class="hub-hoja-movil__cerrar" aria-label="Cerrar configuración de cuenta">Cerrar</button>
+        </flux:modal.close>
     </div>
 </flux:modal>

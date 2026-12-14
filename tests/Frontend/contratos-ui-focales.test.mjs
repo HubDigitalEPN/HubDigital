@@ -37,7 +37,8 @@ test('los contratos de depósitos y Pasante seleccionan exclusivamente sus panta
     assert.deepEqual(impact.focalScope(['resources/views/components/catalogo-ayuda.blade.php']),
         ['catalogo_alta','catalogo_importacion','depositos_contenido']);
     assert.deepEqual(impact.focalScope(['resources/js/escaner-ingreso.js']),['recepcion_pwa']);
-    assert.deepEqual(impact.focalScope(ui.definitions.acta_editable.sources),['acta_editable']);
+    assert.deepEqual(impact.focalScope(['Modules/GestionPrestamosRecepciones/resources/views/curador/gestion-acta-recepcion.blade.php']),['acta_editable']);
+    assert.deepEqual(impact.focalScope(['resources/js/hub-acciones-moviles.js']).sort(),['acta_editable','recepcion_pwa']);
 });
 
 test('alta y taxones seleccionan el inventario afectado y los consumidores del popup compartido', async () => {

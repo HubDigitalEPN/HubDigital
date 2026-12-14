@@ -31,26 +31,29 @@ self.addEventListener('activate', (event) => event.waitUntil(
 self.addEventListener('push', (event) => {
     const payload = readPushPayload(event.data);
     const notificationId = payload.notificationId ?? payload.data?.notificationId ?? payload.id ?? null;
-    event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
         // La campana conserva el aviso durable y el sistema muestra el push
         // nativo tanto dentro como fuera del portal.
-        const curadorActivo = windows.find((client) => client.focused
+        const clienteActivo = windows.find((client) => client.focused
             && client.visibilityState === 'visible'
             && new URL(client.url).origin === self.location.origin
-            && /^\/(curador|prestamos|dashboard)(?:\/|$)/.test(new URL(client.url).pathname));
-        if (curadorActivo) {
-            curadorActivo.postMessage({ type: 'hubdigital-push-pendiente', notificationId });
-        }
+            && /^\/(curador|prestamos|dashboard|depositos\/ingreso)(?:\/|$)/.test(new URL(client.url).pathname));
 
-        return self.registration.showNotification(payload.title ?? 'HubDigital', {
-            body: payload.body ?? 'Tienes una nueva notificación.',
-            icon: payload.icon ?? '/images/hub-icon.png',
-            badge: payload.badge ?? '/images/hub-icon.png',
-            tag: payload.tag ?? (notificationId ? `hubdigital-${notificationId}` : 'hubdigital'),
-            renotify: false,
-            actions: [],
-            data: { notificationId, url: payload.data?.url ?? payload.url ?? '/dashboard' },
-        });
+        let nativa = false;
+        try {
+            await self.registration.showNotification(payload.title ?? 'HubDigital', {
+                body: payload.body ?? 'Tienes una nueva notificación.',
+                icon: payload.icon ?? '/images/hub-icon.png',
+                badge: payload.badge ?? '/images/hub-icon.png',
+                tag: payload.tag ?? (notificationId ? `hubdigital-${notificationId}` : 'hubdigital'),
+                renotify: false,
+                actions: [],
+                data: { notificationId, url: payload.data?.url ?? payload.url ?? '/dashboard' },
+            });
+            nativa = true;
+        } finally {
+            clienteActivo?.postMessage({ type: 'hubdigital-push-pendiente', notificationId, nativa });
+        }
     }));
 });
 

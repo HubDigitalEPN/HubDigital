@@ -107,9 +107,9 @@ final class ContenidoRecepcion extends Component
         }
     }
 
-    private function ultimaDiscrepancia(Solicitud $solicitud): ?array
+    private function ultimaDiscrepancia(Solicitud $solicitud, bool $incluirResuelta = false): ?array
     {
-        if (! $solicitud->flujoIngreso()->discrepaContenido()) {
+        if (! $solicitud->flujoIngreso()->discrepaContenido() && ! ($incluirResuelta && $solicitud->contenido_validado_en)) {
             return null;
         }
 
@@ -123,7 +123,7 @@ final class ContenidoRecepcion extends Component
 
         return view('gestionprestamosrecepciones::curador.contenido-recepcion', [
             'solicitud' => $solicitud,
-            'discrepancia' => $this->ultimaDiscrepancia($solicitud),
+            'discrepancia' => $this->ultimaDiscrepancia($solicitud, incluirResuelta: true),
             'filas' => DB::table('recepciones.contenido_recepcion')->where('solicitud_id', $this->id)->orderBy('created_at')->get(),
         ]);
     }
