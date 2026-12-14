@@ -28,6 +28,7 @@ Object.assign(definitions, {
     depositos_contenido: {
         sources:[
             'Modules/GestionPrestamosRecepciones/resources/views/curador/contenido-recepcion.blade.php',
+            'Modules/GestionPrestamosRecepciones/resources/views/components/pasos-recepcion-movil.blade.php',
             'Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/Curador/ContenidoRecepcion.php',
         ],
         checks:[
@@ -575,6 +576,7 @@ definitions.accesos_unificados={
 definitions.recepcion_pwa={
     sources:['resources/js/escaner-ingreso.js','public/manifest.webmanifest',
         'Modules/GestionPrestamosRecepciones/resources/views/curador/validar-ingreso-qr.blade.php',
+        'Modules/GestionPrestamosRecepciones/resources/views/components/pasos-recepcion-movil.blade.php',
         'resources/views/components/hoja-accion-movil.blade.php','resources/js/hub-acciones-moviles.js','public/css/sistema-movil.css'],
     checks:['ventanilla','cantidad','observacion','fecha','pwa','movil'],
 };
@@ -600,7 +602,8 @@ definitions.app_movil={
     sources:['resources/views/layouts/app/sidebar.blade.php','resources/views/layouts/app.blade.php',
         'resources/views/components/app-mobile-navigation.blade.php','resources/views/components/tecnico-inicio-movil.blade.php',
         'resources/views/components/account-settings-modal.blade.php','resources/views/livewire/dashboard/perfil-panel.blade.php',
-        'resources/views/livewire/campana-notificaciones.blade.php',
+        'resources/views/livewire/campana-notificaciones.blade.php','resources/views/components/pwa-notification-button.blade.php',
+        'resources/js/pwa-notifications.js','Modules/GestionPrestamosRecepciones/resources/views/components/pasos-recepcion-movil.blade.php',
         'Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','public/css/sistema-movil.css'],
     checks:['marco','inicio','avisos','cuenta','menu','contraste','recepcion','ajuste'],
 };

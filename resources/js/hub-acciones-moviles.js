@@ -1,18 +1,29 @@
 const telefono = window.matchMedia('(max-width: 767px)');
 
+function ajustarAreaMovil() {
+    const raiz = document.documentElement;
+    const viewport = window.visualViewport;
+
+    if (!telefono.matches || !document.body?.classList.contains('hub-sistema') || !viewport || Math.abs(viewport.scale - 1) > 0.05) {
+        raiz.style.removeProperty('--hub-alto-visible');
+        raiz.style.removeProperty('--hub-teclado');
+        return;
+    }
+
+    raiz.style.setProperty('--hub-alto-visible', `${viewport.height}px`);
+    const espacioInferior = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    raiz.style.setProperty('--hub-teclado', `${espacioInferior}px`);
+}
+
+window.visualViewport?.addEventListener('resize', ajustarAreaMovil);
+window.visualViewport?.addEventListener('scroll', ajustarAreaMovil);
+telefono.addEventListener('change', ajustarAreaMovil);
+document.addEventListener('livewire:navigated', ajustarAreaMovil);
+ajustarAreaMovil();
+
 window.hubHojaAccionMovil = () => ({
-    ajustar: null,
-
     init() {
-        this.ajustar = () => this.ajustarAlTeclado();
-        window.visualViewport?.addEventListener('resize', this.ajustar);
-        window.visualViewport?.addEventListener('scroll', this.ajustar);
         this.sincronizar();
-    },
-
-    destroy() {
-        window.visualViewport?.removeEventListener('resize', this.ajustar);
-        window.visualViewport?.removeEventListener('scroll', this.ajustar);
     },
 
     sincronizar() {
@@ -27,16 +38,8 @@ window.hubHojaAccionMovil = () => ({
     abrir() {
         if (!telefono.matches || this.$el.open) return;
         this.$el.showModal();
-        this.ajustarAlTeclado();
+        ajustarAreaMovil();
         this.$refs.accionTitulo.focus({preventScroll: true});
-    },
-
-    ajustarAlTeclado() {
-        const viewport = window.visualViewport;
-        if (!viewport || !this.$el.matches(':modal')) return;
-        this.$el.style.setProperty('--hub-alto-visible', `${viewport.height}px`);
-        const espacioInferior = Math.max(0, innerHeight - viewport.height - viewport.offsetTop);
-        this.$el.style.setProperty('--hub-teclado', `${espacioInferior}px`);
     },
 });
 

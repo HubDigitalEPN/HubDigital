@@ -45,14 +45,16 @@ async function jsonRequest(url, options = {}) {
     return response.json();
 }
 
-function presentarLote(componentId, lote, avisos) {
+async function presentarLote(componentId, lote, avisos) {
     const entrega = { componentId, lote, avisos, presentados: new Set(), confirmacion: null };
     entregasPorComponente.set(componentId, entrega);
-    avisos.forEach((aviso) => {
-        if ((esPantallaMovil() && wasRemembered(NATIVE_STORAGE_KEY, aviso.eventId)) || showInAppToast(aviso)) {
+    const movil = esDispositivoMovil();
+    const registro = movil ? await registroDeAvisosNativos() : null;
+    await Promise.all(avisos.map(async (aviso) => {
+        if ((movil && await mostrarAvisoNativo(aviso, registro)) || showInAppToast(aviso)) {
             entrega.presentados.add(aviso.recordId);
         }
-    });
+    }));
     if (entrega.presentados.size === 0) {
         avisos.forEach((aviso) => enMemoria.delete(aviso.recordId));
         entregasPorComponente.delete(componentId);
@@ -92,8 +94,40 @@ function showInAppToast(aviso) {
     return true;
 }
 
-function esPantallaMovil() {
-    return document.body?.classList.contains('hub-sistema') && window.matchMedia('(max-width: 767px)').matches;
+function esDispositivoMovil() {
+    return document.body?.classList.contains('hub-sistema')
+        && (navigator.standalone === true || window.matchMedia('(max-width: 767px)').matches);
+}
+
+async function registroDeAvisosNativos() {
+    if (!window.isSecureContext || window.Notification?.permission !== 'granted' || !navigator.serviceWorker) return null;
+
+    try {
+        const registro = await navigator.serviceWorker.getRegistration('/');
+        return registro?.active && await registro.pushManager?.getSubscription() ? registro : null;
+    } catch { return null; }
+}
+
+async function mostrarAvisoNativo(aviso, registro) {
+    const id = aviso.eventId;
+    if (wasRemembered(NATIVE_STORAGE_KEY, id)) return true;
+    if (!registro) return false;
+
+    try {
+        const presentados = await registro.getNotifications?.({ tag: id });
+        if (!presentados?.length && !wasRemembered(NATIVE_STORAGE_KEY, id)) {
+            await registro.showNotification(aviso.title || 'HubDigital', {
+                body: 'Consulta el aviso en HubDigital.',
+                icon: '/images/hub-icon.png',
+                badge: '/images/hub-icon.png',
+                tag: id,
+                renotify: false,
+                data: { notificationId: id, url: safeSameOriginUrl(aviso.url || '/dashboard') },
+            });
+        }
+        remember(NATIVE_STORAGE_KEY, id);
+        return true;
+    } catch { return false; }
 }
 
 function rememberedIds(key) {
@@ -128,7 +162,9 @@ function navigateToNotification(url) {
 
 async function status() {
     if (!('Notification' in window) || !('PushManager' in window) || !window.isSecureContext) {
-        emitStatus('unsupported', 'Este navegador no admite avisos push seguros.');
+        const instalaEnInicio = 'standalone' in navigator && navigator.standalone === false;
+        emitStatus(instalaEnInicio ? 'install-required' : 'unsupported', instalaEnInicio
+            ? 'Añade HubDigital a Inicio para activar los avisos.' : 'Avisos del dispositivo no disponibles.');
         return;
     }
     const serviceWorker = await registration();
@@ -160,11 +196,13 @@ async function enable() {
         const payload = subscription.toJSON();
         await jsonRequest(SUBSCRIPTIONS_URL, { method: 'POST', body: JSON.stringify({ endpoint: subscription.endpoint, keys: payload.keys, contentEncoding: PushManager.supportedContentEncodings?.[0] ?? 'aes128gcm' }) });
         emitStatus('enabled', 'Notificaciones activadas correctamente en este dispositivo.');
-        showNotification({
-            title: 'Notificaciones activadas',
-            message: 'Este dispositivo ya puede recibir las notificaciones de HubDigital.',
-            variant: 'success',
-        });
+        if (!esDispositivoMovil()) {
+            showNotification({
+                title: 'Notificaciones activadas',
+                message: 'Este dispositivo ya puede recibir las notificaciones de HubDigital.',
+                variant: 'success',
+            });
+        }
     } catch { emitStatus('error', 'No fue posible activar los avisos. Inténtalo nuevamente.'); }
 }
 
@@ -194,9 +232,7 @@ function descriptor(element) {
 function scan() {
     const elementos = [...document.querySelectorAll(SELECTOR)].filter((element) => {
         const id = element.dataset.hubNotificationRecordId;
-        if (!id || enMemoria.has(id)) return false;
-        enMemoria.add(id);
-        return true;
+        return id && !enMemoria.has(id);
     }).slice(0, 3);
     if (elementos.length === 0) return;
     const componentId = elementos[0].closest('[wire\\:id]')?.getAttribute('wire:id');
@@ -210,12 +246,13 @@ function scan() {
         avisos.forEach((aviso) => enMemoria.delete(aviso.recordId));
         return;
     }
+    avisos.forEach((aviso) => enMemoria.add(aviso.recordId));
     component.call('registrarLoteEnviado', avisos.map((aviso) => aviso.recordId)).then((lote) => {
         if (!lote) {
             avisos.forEach((aviso) => enMemoria.delete(aviso.recordId));
             return;
         }
-        presentarLote(componentId, lote, avisos);
+        return presentarLote(componentId, lote, avisos);
     }).catch(() => avisos.forEach((aviso) => enMemoria.delete(aviso.recordId)));
 }
 
@@ -232,7 +269,7 @@ document.addEventListener('livewire:navigated', observe);
 navigator.serviceWorker?.addEventListener('message', (event) => {
     if (event.data?.type !== 'hubdigital-push-pendiente') return;
     const { notificationId, nativa } = event.data;
-    if (nativa && notificationId && esPantallaMovil()) {
+    if (nativa && notificationId && esDispositivoMovil()) {
         const id = String(notificationId);
         remember(NATIVE_STORAGE_KEY, id);
         document.querySelector(`[data-hub-in-app-toast-id="${CSS.escape(id)}"] .hub-in-app-toast__close`)?.click();

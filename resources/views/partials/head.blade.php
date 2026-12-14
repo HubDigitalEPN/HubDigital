@@ -1,4 +1,5 @@
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0{{ ($espacioTrabajoMovil ?? false) ? ', viewport-fit=cover' : '' }}" />
 <meta name="hub-public-shell" content="2">
 <script id="hub-pwa-install-bootstrap" data-navigate-once>
     // Conservar el evento nativo antes de cargar Vite, Alpine o Livewire.
@@ -33,7 +34,6 @@
 <script src="{{ asset('js/textos-sistema.js') }}?v={{ filemtime(public_path('js/textos-sistema.js')) }}" defer></script>
 <script src="{{ asset('js/mapa-pantalla-completa.js') }}?v={{ filemtime(public_path('js/mapa-pantalla-completa.js')) }}" defer></script>
 <style>.hub-map-fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:9999!important;background:white}.leaflet-container:fullscreen{width:100vw!important;height:100dvh!important}</style>
-<meta name="viewport" content="width=device-width, initial-scale=1.0{{ ($espacioTrabajoMovil ?? false) ? ', viewport-fit=cover' : '' }}" />
 @if(request()->routeIs('home') && request()->query() === [])
     <script>
         // Una instalación anterior puede conservar la portada como URL de inicio.

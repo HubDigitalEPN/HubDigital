@@ -29,7 +29,7 @@ test('los contratos de depósitos y Pasante seleccionan exclusivamente sus panta
     for(const id of ids) {
         const previstos=shared.includes(id)
             ? (id==='depositos_cerrado' ? shared : [...shared,'recepcion_pwa'])
-            : conEditor.includes(id) ? [id,'editor_wizard'] : id==='depositos_contenido' ? ['app_movil',id] : [id];
+            : conEditor.includes(id) ? [id,'editor_wizard'] : id==='depositos_contenido' ? ['app_movil',id,'recepcion_pwa'] : [id];
         assert.deepEqual(impact.focalScope(ui.definitions[id].sources).sort(),previstos);
         assert.ok(ui.definitions[id].checks.length>=4);
     }
@@ -37,6 +37,8 @@ test('los contratos de depósitos y Pasante seleccionan exclusivamente sus panta
     assert.deepEqual(impact.focalScope(['resources/views/components/catalogo-ayuda.blade.php']),
         ['catalogo_alta','catalogo_importacion','depositos_contenido']);
     assert.deepEqual(impact.focalScope(['resources/js/escaner-ingreso.js']),['recepcion_pwa']);
+    assert.deepEqual(impact.focalScope(['Modules/GestionPrestamosRecepciones/resources/views/components/pasos-recepcion-movil.blade.php']).sort(),
+        ['app_movil','depositos_contenido','recepcion_pwa']);
     assert.deepEqual(impact.focalScope(['Modules/GestionPrestamosRecepciones/resources/views/curador/gestion-acta-recepcion.blade.php']),['acta_editable']);
     assert.deepEqual(impact.focalScope(['resources/js/hub-acciones-moviles.js']).sort(),['acta_editable','recepcion_pwa']);
 });

@@ -4,14 +4,17 @@
 @endphp
 
 <div class="hub-transactional-ui hub-depositos-ui hub-workspace hub-recepcion-flujo mx-auto max-w-3xl space-y-5 p-4 sm:p-6" data-validar-ingreso-qr>
-    <header><h1 class="text-2xl font-semibold">Recepción en ventanilla</h1><p class="text-text-secondary">{{ $solicitud->numero }} · {{ $solicitud->codigo_qr }}</p></header>
+    <header>
+        <h1 class="text-2xl font-semibold"><span class="hub-etapa-movil--solo-escritorio">Recepción en ventanilla</span><span class="hub-etapa-movil--solo-telefono">Recepción</span></h1>
+        <p class="hub-recepcion-folio text-text-secondary">{{ $solicitud->numero }} · {{ $solicitud->codigo_qr }}</p>
+        <x-gestionprestamosrecepciones::pasos-recepcion-movil :paso="$solicitud->recepcion_qr_en && ! $flujo->puedeRecibirNuevaEntrega() ? 3 : 2" />
+    </header>
     @if($registrable)
         <section class="hub-etapa-movil" aria-labelledby="hub-recepcion-etapa-titulo" x-data>
-            <p class="hub-etapa-movil__progreso">Paso 2 de 3 · Recepción física</p>
-            <h2 id="hub-recepcion-etapa-titulo">{{ $flujo->puedeRecibirNuevaEntrega() ? 'Registra la nueva entrega' : 'QR verificado' }}</h2>
-            <p>{{ $solicitud->entrega_frascos === null ? 'Comprueba el material antes de registrar la entrega.' : "Se anunciaron {$solicitud->entrega_frascos} frascos. Comprueba cuántos llegaron." }}</p>
+            <h2 id="hub-recepcion-etapa-titulo">{{ $flujo->puedeRecibirNuevaEntrega() ? 'Nueva entrega' : 'QR verificado' }}</h2>
+            @if($solicitud->entrega_frascos !== null)<p>{{ $solicitud->entrega_frascos }} frascos previstos</p>@endif
             <flux:button type="button" variant="primary" icon="inbox-arrow-down" aria-haspopup="dialog" aria-controls="hub-recibir-lote"
-                x-on:click="$dispatch('hub-abrir-hoja', {id: 'hub-recibir-lote'})">Registrar recepción</flux:button>
+                x-on:click="$dispatch('hub-abrir-hoja', {id: 'hub-recibir-lote'})">Recibir lote</flux:button>
         </section>
     @endif
     @if($solicitud->entrega_programada_para)
@@ -38,7 +41,7 @@
         </details>
     @endif
     @if($aviso)
-        <p class="text-sm" role="status">Documento y aviso: {{ str_replace('_', ' ', $aviso->estado) }}. Correo: {{ str_replace('_', ' ', $aviso->correo_estado) }}. Intentos: {{ $aviso->intentos }}/3.</p>
+        <p @class(['text-sm', 'hub-etapa-movil--solo-escritorio' => $aviso->estado === 'completado']) role="status">Documento y aviso: {{ str_replace('_', ' ', $aviso->estado) }}. Correo: {{ str_replace('_', ' ', $aviso->correo_estado) }}. Intentos: {{ $aviso->intentos }}/3.</p>
         @if(in_array($aviso->estado, ['fallido', 'revision_necesaria'], true) && auth()->user()->tieneAlgunRol(\App\Enums\RolUsuario::CURADOR))
             <form wire:submit="reintentarAviso" class="space-y-3 rounded-lg border border-border p-4">
                 <flux:textarea wire:model="motivoReintento" label="Motivo del reintento del documento o correo" required maxlength="3000" />
@@ -64,10 +67,12 @@
         <flux:callout variant="info" heading="Nueva entrega">Registra el material cuando se presente en ventanilla.</flux:callout>
     @elseif($solicitud->recepcion_qr_en)
         <flux:callout variant="success" :heading="$solicitud->contenido_validado_en ? 'Recibida y validada' : 'Recibida · pendiente de validar contenido'">
-            {{ $solicitud->contenido_validado_en ? 'Curaduría ya puede continuar con el acta final.' : 'Comprueba si el contenido recibido corresponde a la solicitud.' }}
+            <span class="hub-etapa-movil--solo-escritorio">{{ $solicitud->contenido_validado_en ? 'Curaduría ya puede continuar con el acta final.' : 'Comprueba si el contenido recibido corresponde a la solicitud.' }}</span>
         </flux:callout>
         @if($flujo->puedeValidarContenido())
-            <flux:button variant="primary" class="w-full sm:w-auto" :href="route('depositos.ingreso.contenido', $solicitud->id)" wire:navigate>Registrar y validar contenido</flux:button>
+            <flux:button variant="primary" class="w-full sm:w-auto" :href="route('depositos.ingreso.contenido', $solicitud->id)" wire:navigate>
+                <span class="hub-etapa-movil--solo-escritorio">Registrar y validar contenido</span><span class="hub-etapa-movil--solo-telefono">Validar contenido</span>
+            </flux:button>
         @endif
     @elseif($solicitud->estado !== 'Aprobada Documentalmente')
         <flux:callout variant="warning" heading="Documento sin aprobación vigente">Estado del expediente: {{ $solicitud->estado }}. No puede recibirse el material.</flux:callout>
@@ -92,7 +97,7 @@
             <form wire:submit="aprobar" @class(['hub-recepcion-formulario space-y-3 rounded-lg border border-border p-4', 'hub-etapa-movil--solo-escritorio' => $mostrarRechazo])>
                 <div class="hub-hoja-movil__contenido hub-hoja-accion__campos space-y-3">
                     <flux:input type="number" min="1" max="100000" inputmode="numeric" wire:model="frascosRecibidos" label="Frascos recibidos" :required="$solicitud->entrega_frascos !== null" />
-                    <flux:textarea wire:model="observacionRecepcion" label="Observación de la recepción" rows="2" maxlength="3000" description="Indica el motivo si la cantidad no coincide con la anunciada." />
+                    <flux:textarea wire:model="observacionRecepcion" label="Observación de la recepción" rows="2" maxlength="3000" />
                     <flux:error name="recepcion" />
                 </div>
                 <div class="hub-hoja-movil__pie grid gap-3 sm:grid-cols-2">

@@ -1,16 +1,14 @@
 <div class="hub-transactional-ui hub-depositos-ui hub-workspace hub-contenido-flujo p-4 sm:p-6 space-y-5" data-contenido-recepcion>
     <header>
-        @unless($solicitud->contenido_validado_en)
-            <p class="hub-etapa-movil__progreso hub-etapa-movil--solo-telefono">Paso 3 de 3 · Validación</p>
-        @endunless
         <h1 class="text-2xl font-semibold">Contenido recibido<span class="hub-etapa-movil--solo-escritorio"> · {{ $solicitud->numero }}</span></h1>
-        <p class="hub-etapa-movil--solo-telefono text-text-secondary">{{ $solicitud->numero }}</p>
+        <p class="hub-recepcion-folio hub-etapa-movil--solo-telefono text-text-secondary">{{ $solicitud->numero }}</p>
+        <x-gestionprestamosrecepciones::pasos-recepcion-movil :paso="$solicitud->contenido_validado_en ? 4 : 3" />
     </header>
     <a class="hub-contenido-consulta text-science-blue underline" href="{{ route('prestamos.curador.deposito.revisar', $solicitud->id) }}" wire:navigate>Consultar solicitud y matriz declarada</a>
     @if($discrepancia && ! $solicitud->contenido_validado_en)
         <flux:callout variant="warning" heading="Discrepancia registrada" icon="exclamation-triangle" role="status" data-discrepancia-registrada>
             <p class="whitespace-pre-wrap break-words">{{ $discrepancia['motivo'] }}</p>
-            <p>El contenido está pendiente de validación.</p>
+            <p class="hub-etapa-movil--solo-escritorio">El contenido está pendiente de validación.</p>
         </flux:callout>
     @endif
     @if($solicitud->contenido_validado_en)
@@ -23,7 +21,7 @@
         @endif
     @else
         <form wire:submit="finalizar" class="hub-contenido-form space-y-4 rounded-lg border border-border p-4">
-            <flux:radio.group class="hub-contenido-respuestas" wire:model.live="conformidad" label="¿El contenido es correcto y corresponde a lo indicado en la solicitud?">
+            <flux:radio.group class="hub-contenido-respuestas" wire:model.live="conformidad" label="¿Coincide con la solicitud?">
                 <flux:radio value="si" label="Sí" />
                 <flux:radio value="no" label="No" />
             </flux:radio.group>

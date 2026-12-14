@@ -950,6 +950,11 @@ export async function comprobarUIFocal(caso) {
         respuesta('no').click();
         await wait(()=>observacion() && guardar()?.textContent.trim()==='Guardar discrepancia');
         checks.observacionObligatoria=observacion().required && !observacion().checkValidity() && guardar().disabled===false;
+        if(innerWidth<=767) {
+            const boton=guardar().getBoundingClientRect();
+            checks.observacionObligatoria&&=parseFloat(getComputedStyle(observacion()).fontSize)>=16
+                && boton.top>=0 && boton.height>=44 && boton.bottom<=q('.hub-navegacion-movil').getBoundingClientRect().top;
+        }
         const ayuda=q('[data-catalogo-ayuda="observacion-recepcion"] > button');
         ayuda.focus();
         ayuda.click();
@@ -966,6 +971,7 @@ export async function comprobarUIFocal(caso) {
         const raiz=q('[data-contenido-recepcion]');
         await Livewire.find(raiz.getAttribute('wire:id')).$refresh();
         checks.pendiente=discrepancia()?.textContent.includes('El contenido está pendiente de validación.');
+        if(innerWidth<=767) checks.pasoMovil=q('.hub-pasos-recepcion [aria-current="step"]')?.textContent.trim()==='Validar';
         checks.discrepanciaGuardada=discrepancia()?.textContent.includes(texto);
         respuesta('si').click();
         await wait(()=>respuesta('si')?.getAttribute('aria-checked')==='true' && guardar()?.textContent.trim()==='Guardar registro validado' && guardar().disabled===false);
@@ -1068,11 +1074,14 @@ export async function comprobarUIFocal(caso) {
                 const r=e.getBoundingClientRect();
                 return r.width>0&&r.height>=44&&r.top>=0&&r.bottom<=limite&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
             };
-            checks.movil&&=!!detalles&&!detalles.open&&!hoja.open&&alAlcance(abrir,q('.hub-navegacion-movil').getBoundingClientRect().top);
+            checks.movil&&=!!detalles&&!detalles.open&&!hoja.open&&alAlcance(abrir,q('.hub-navegacion-movil').getBoundingClientRect().top)
+                && q('.hub-pasos-recepcion [aria-current="step"]')?.textContent.trim()==='Recibir';
             abrir.focus();
             abrir.click();
             await wait(()=>hoja.matches(':modal'));
-            checks.movil&&=alAlcance(aceptar.querySelector('[wire\\:model="frascosRecibidos"]'))&&alAlcance(aceptar.querySelector('button[type="submit"]'));
+            const frascos=aceptar.querySelector('[wire\\:model="frascosRecibidos"]');
+            checks.movil&&=alAlcance(frascos)&&alAlcance(aceptar.querySelector('button[type="submit"]'))
+                && parseFloat(getComputedStyle(frascos).fontSize)>=16;
             hoja.querySelector('.hub-hoja-movil__cerrar').click();
             await wait(()=>!hoja.open);
             checks.movil&&=document.activeElement===abrir;
@@ -1133,8 +1142,16 @@ export async function comprobarUIFocal(caso) {
         const dialogo=all('dialog[open]').find(d=>d.innerText.includes('Configuración de cuenta'));
         await wait(()=>esHoja(dialogo));
         const salir=dialogo.querySelector('[data-hub-logout-movil]')?.getBoundingClientRect();
-        checks.cuenta=[...dialogo.querySelectorAll('button')].some(b=>b.innerText.trim()==='Roles')
-            && !!salir?.height && salir.bottom<=innerHeight;
+        const roles=[...dialogo.querySelectorAll('button')].find(b=>b.innerText.trim()==='Roles');
+        const anchoCuenta=innerWidth;
+        const escalaCuenta=window.visualViewport?.scale;
+        checks.cuenta=!!roles&&!!salir?.height&&salir.bottom<=innerHeight&&dialogo.scrollWidth<=dialogo.clientWidth+1
+            && !dialogo.querySelector('#settings-profile-title').getClientRects().length;
+        roles.click();
+        await wait(()=>dialogo.querySelector('#settings-roles-title').getClientRects().length);
+        checks.cuenta&&=innerWidth===anchoCuenta&&window.visualViewport?.scale===escalaCuenta&&dialogo.scrollWidth<=dialogo.clientWidth+1;
+        dialogo.querySelector('[aria-label="Volver a Cuenta"]').click();
+        await wait(()=>roles.getClientRects().length);
         const cerrar=dialogo.querySelector('[aria-label="Cerrar configuración de cuenta"]');
         if(!cerrar)throw Error('No aparece el botón para cerrar la configuración de cuenta.');
         cerrar.click();
@@ -1166,9 +1183,21 @@ export async function comprobarUIFocal(caso) {
         await wait(()=>location.pathname==='/prestamos/receptor/depositos'&&q('.hub-recepcion-escanear'));
         const escaner=q('.hub-recepcion-escanear');
         const codigo=q('#codigo-qr-recepcion');
+        const manual=q('[aria-controls="recepcion-codigo-manual"]');
+        const listado=q('#recepcion-listado');
         checks.recepcion=!escaner.disabled&&escaner.innerText.trim()==='Escanear QR'
-            && escaner.getBoundingClientRect().bottom<codigo.getBoundingClientRect().top
+            && escaner.getBoundingClientRect().bottom<q('.hub-navegacion-movil').getBoundingClientRect().top
+            && !codigo.getClientRects().length&&!listado.getClientRects().length
+            && q('.hub-pasos-recepcion [aria-current="step"]')?.textContent.trim()==='Escanear'
             && q('.hub-navegacion-movil [aria-current="page"]').innerText.trim()==='Recepción'&&!q('#hub-menu-movil').open;
+        manual.click();
+        await wait(()=>codigo.getClientRects().length);
+        checks.recepcion&&=escaner.getBoundingClientRect().bottom<codigo.getBoundingClientRect().top
+            && parseFloat(getComputedStyle(codigo).fontSize)>=16;
+        manual.click();
+        await wait(()=>!codigo.getClientRects().length);
+        q('[aria-controls="recepcion-listado"]').click();
+        await wait(()=>listado.getClientRects().length);
         checks.ajuste=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
         metrics={ancho:innerWidth,alto:innerHeight};
     } else if(caso==='acta_editable') {

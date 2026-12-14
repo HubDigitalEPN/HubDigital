@@ -45,7 +45,7 @@ self.addEventListener('push', (event) => {
                 body: payload.body ?? 'Tienes una nueva notificación.',
                 icon: payload.icon ?? '/images/hub-icon.png',
                 badge: payload.badge ?? '/images/hub-icon.png',
-                tag: payload.tag ?? (notificationId ? `hubdigital-${notificationId}` : 'hubdigital'),
+                tag: notificationId ? String(notificationId) : (payload.tag ?? 'hubdigital'),
                 renotify: false,
                 actions: [],
                 data: { notificationId, url: payload.data?.url ?? payload.url ?? '/dashboard' },

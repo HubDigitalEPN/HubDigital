@@ -69,22 +69,28 @@ test('un fallo del instalador nativo no se anuncia como instalación completada'
     assert.equal(instalador.instalada, false); assert.equal(instalador.disponible, false);
 });
 
-function notificaciones(guardar) {
-    const avisos = [], estados = [];
+function notificaciones(guardar, { movil = false, sistema = false, existente = false } = {}) {
+    const avisos = [], estados = [], nativas = [];
+    const guardadas = new Map();
     const subscription = {endpoint: 'https://push.example.test/qa', toJSON: () => ({keys: {p256dh: 'sintetica', auth: 'sintetica'}})};
-    const sw = {pushManager: {async getSubscription() {return subscription;}}};
-    const window = {isSecureContext: true, Notification: {}, PushManager: {},
+    const sw = {active: {}, pushManager: {async getSubscription() {return subscription;}},
+        async getNotifications({tag}) { return existente && tag === 'expediente-42' ? [{tag}] : []; },
+        async showNotification(...aviso) { nativas.push(aviso); }};
+    const Notification = {permission: sistema ? 'granted' : 'default', requestPermission: async () => 'granted'};
+    const window = {isSecureContext: true, Notification, PushManager: {},
+        location: {origin: 'https://labinvepn.org'}, matchMedia: () => ({matches: movil}), setTimeout() {},
         atob: value => Buffer.from(value, 'base64').toString('binary'),
         dispatchEvent: event => estados.push(event.detail)};
-    const contexto = {window, navigator: {serviceWorker: {async register() {}, ready: Promise.resolve(sw), addEventListener() {}}},
-        Notification: {requestPermission: async () => 'granted'}, PushManager: {}, AbortSignal,
-        document: {querySelector: () => null, addEventListener() {}}, setTimeout, clearTimeout,
+    const contexto = {window, navigator: {serviceWorker: {async register() {}, async getRegistration() {return sw;}, ready: Promise.resolve(sw), addEventListener() {}}},
+        Notification, PushManager: {}, AbortSignal, URL,
+        localStorage: {getItem: key => guardadas.get(key), setItem: (key, value) => guardadas.set(key, value)},
+        document: {body: {classList: {contains: name => name === 'hub-sistema'}}, querySelector: () => null, addEventListener() {}}, setTimeout, clearTimeout,
         CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options.detail;}},
         fetch: async url => url.endsWith('/configuracion') ? {ok: true, json: async () => ({enabled: true, publicKey: 'AQID'})} : guardar(),
         showNotification: aviso => avisos.push(aviso)};
     const source = readFileSync(new URL('../../resources/js/pwa-notifications.js', import.meta.url), 'utf8').replace(/^import .*;\r?\n/, '');
-    vm.runInNewContext(source, contexto);
-    return {enable: window.hubPwaNotifications.enable, avisos, estados};
+    const presentar = vm.runInNewContext(source + '\n(presentarLote);', contexto);
+    return {enable: window.hubPwaNotifications.enable, presentar, avisos, estados, nativas};
 }
 
 test('la confirmación de notificaciones aparece solo después de guardar la suscripción', async () => {
@@ -104,6 +110,27 @@ test('la confirmación de notificaciones aparece solo después de guardar la sus
 test('si falla el guardado de push no se muestra una confirmación de éxito', async () => {
     const n = notificaciones(async () => ({ok: false, status: 500}));
     await n.enable(); assert.equal(n.avisos.length, 0); assert.equal(n.estados.at(-1).status, 'error');
+});
+
+test('un aviso recibido en primer plano usa la notificación del sistema móvil con la etiqueta del push', async () => {
+    const n = notificaciones(async () => ({ok: true}), {movil: true, sistema: true});
+    const aviso = {recordId: '1', eventId: 'expediente-42', title: 'HubDigital', body: 'Datos del trámite', url: '/prestamos/receptor/depositos'};
+    await n.presentar('campana', 'entrega', [aviso]);
+    await n.presentar('campana', 'entrega', [aviso]);
+    assert.equal(n.avisos.length, 0);
+    assert.equal(n.nativas.length, 1);
+    const [, opciones] = n.nativas[0];
+    assert.equal(opciones.tag, aviso.eventId);
+    assert.equal(opciones.data.url, 'https://labinvepn.org/prestamos/receptor/depositos');
+    assert.equal(opciones.renotify, false);
+    assert.doesNotMatch(opciones.body, /Datos del trámite/);
+});
+
+test('un push que ya está en el sistema no dispara otro aviso al actualizar la campana', async () => {
+    const n = notificaciones(async () => ({ok: true}), {movil: true, sistema: true, existente: true});
+    await n.presentar('campana', 'entrega', [{recordId: '1', eventId: 'expediente-42', body: 'Aviso existente'}]);
+    assert.equal(n.avisos.length, 0);
+    assert.equal(n.nativas.length, 0);
 });
 
 test('web push presenta el aviso nativo antes de informar a la bandeja activa', async () => {
@@ -127,6 +154,7 @@ test('web push presenta el aviso nativo antes de informar a la bandeja activa', 
             actions: [{action: 'delete', title: 'Delete'}], data: {notificationId: 'evento-1', url: '/dashboard'}})}, waitUntil: p => pendiente = p});
         await pendiente;
         assert.equal(mostradas.length, 1); assert.equal(mostradas[0][1].actions.length, 0);
+        assert.equal(mostradas[0][1].tag, 'evento-1');
         assert.equal(mostradas[0][1].body, 'Revisión pendiente.');
         assert.equal(mostradas[0][1].data.url, '/dashboard');
         assert.equal(mensajes.length, activa ? 1 : 0);

@@ -87,10 +87,10 @@
         </div>
 
         <div class="hub-avisos-permiso border-b border-border bg-bg-main px-4 py-2.5" data-hub-notification-opt-in>
-            <button type="button" x-show="pwaStatus !== 'enabled'" x-on:click="window.hubPwaNotifications?.enable()"
+            <button type="button" x-show="!['enabled', 'install-required', 'unsupported'].includes(pwaStatus)" x-on:click="window.hubPwaNotifications?.enable()"
                 class="hub-avisos-enlace flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-science-blue hover:underline">
                 <flux:icon name="device-phone-mobile" class="size-3.5" />
-                Activar avisos en este dispositivo
+                Activar avisos del dispositivo
             </button>
             <button type="button" x-show="pwaStatus === 'enabled'" x-on:click="window.hubPwaNotifications?.disable()"
                 class="hub-avisos-enlace flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-bio-green hover:underline">

@@ -4,10 +4,15 @@
         && (! $usuario->esUsuarioInterno() || $usuario->rolesAsignados()->count() > 1);
 @endphp
 
-<flux:modal name="account-settings" class="hub-account-settings-modal w-full max-w-5xl" x-data="{ section: 'profile' }">
-    <div class="hub-cuenta-contenido space-y-6">
+<flux:modal name="account-settings" class="hub-account-settings-modal w-full max-w-5xl" x-data="{ section: 'profile' }"
+    x-on:hub-cuenta-menu.window="section = 'menu'"
+    x-on:resize.window="if (matchMedia('(min-width: 768px)').matches && ['menu', 'avisos'].includes(section)) section = 'profile'">
+    <div class="hub-cuenta-contenido space-y-6" x-bind:data-seccion="section">
         <header class="hub-cuenta-cabecera flex items-start justify-between gap-5 border-b border-border pb-5">
             <div class="flex min-w-0 items-start gap-3">
+                <button type="button" class="hub-cuenta-volver" x-show="section !== 'menu'" x-on:click="section = 'menu'" aria-label="Volver a Cuenta">
+                    <flux:icon name="arrow-left" class="size-5" />
+                </button>
                 <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-blue-navy text-white shadow-sm">
                     <x-app-logo-icon class="size-7 fill-current" />
                 </span>
@@ -30,6 +35,10 @@
                         <span><strong>Roles</strong></span>
                     </button>
                 @endif
+                <button type="button" x-on:click="section = 'avisos'" class="hub-settings-rail__item hub-cuenta-movil">
+                    <flux:icon name="bell" class="size-5" />
+                    <span><strong>Avisos</strong></span>
+                </button>
                 <button type="button" x-on:click="section = 'security'" x-bind:aria-current="section === 'security' ? 'page' : null" class="hub-settings-rail__item">
                     <flux:icon name="lock-closed" class="size-5" />
                     <span><strong>Seguridad</strong></span>
@@ -40,7 +49,7 @@
                 </button>
             </nav>
 
-            <div class="min-w-0">
+            <div class="hub-cuenta-secciones min-w-0">
                 <section x-show="section === 'profile'" x-cloak aria-labelledby="settings-profile-title">
                     <div class="mb-5">
                         <h3 id="settings-profile-title" class="font-display text-xl font-semibold text-blue-navy">Perfil</h3>
@@ -57,8 +66,6 @@
                                 </button>
                             @endforeach
                         </div>
-                        <x-pwa-install-button />
-                        <x-pwa-notification-button />
                         <details>
                             <summary class="cursor-pointer font-semibold text-text-primary">Información de la plataforma</summary>
                             <div class="mt-2 grid gap-1 text-sm text-science-blue">
@@ -68,6 +75,12 @@
                             </div>
                         </details>
                     </div>
+                </section>
+
+                <section class="hub-cuenta-movil" x-show="section === 'avisos'" x-cloak aria-labelledby="settings-avisos-title">
+                    <h3 id="settings-avisos-title" class="font-display font-semibold text-blue-navy">Avisos del dispositivo</h3>
+                    <x-pwa-install-button />
+                    <x-pwa-notification-button />
                 </section>
 
                 @if($mostrarRoles)

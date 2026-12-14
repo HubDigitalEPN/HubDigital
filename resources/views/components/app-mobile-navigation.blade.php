@@ -43,7 +43,7 @@
             <span>Menú</span>
         </button>
 
-        <button type="button" aria-haspopup="dialog" x-on:click="$flux.modal('account-settings').show()">
+        <button type="button" aria-haspopup="dialog" x-on:click="$dispatch('hub-cuenta-menu'); $flux.modal('account-settings').show()">
             <flux:icon name="user-circle" />
             <span>Cuenta</span>
         </button>
