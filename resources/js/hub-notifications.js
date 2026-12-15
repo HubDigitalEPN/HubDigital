@@ -3,6 +3,65 @@ export const NOTIFICATION_DURATION = 4000;
 const rendered = new WeakMap();
 const recent = new Map();
 let scheduled = false;
+const alertasMoviles = [];
+const tiposAlerta = {
+    error: ['Error', 'M12 8v5m0 3h.01 M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20'],
+    warning: ['Advertencia', 'M10.25 4a2 2 0 0 1 3.5 0l8 14a2 2 0 0 1-1.75 3H4a2 2 0 0 1-1.75-3z M12 9v4m0 4h.01'],
+    success: ['Completado', 'M7 12l3.4 3.4L17 9 M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20'],
+    info: ['Aviso', 'M12 11v5m0-9h.01 M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20'],
+};
+
+function mostrarAlertaMovil({ type, text, title, action, onAction }) {
+    const dialogo = document.createElement('dialog');
+    dialogo.className = 'hub-alerta-movil';
+    dialogo.dataset.variant = type;
+    dialogo.setAttribute('role', ['error', 'warning'].includes(type) ? 'alertdialog' : 'dialog');
+    const [titulo, trazo] = tiposAlerta[type];
+    const icono = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icono.setAttribute('viewBox', '0 0 24 24');
+    icono.setAttribute('aria-hidden', 'true');
+    const ruta = document.createElementNS(icono.namespaceURI, 'path');
+    ruta.setAttribute('d', trazo);
+    icono.append(ruta);
+    const cerrar = document.createElement('button');
+    cerrar.type = 'button';
+    cerrar.className = 'hub-alerta-movil__cerrar';
+    cerrar.setAttribute('aria-label', 'Cerrar aviso');
+    cerrar.autofocus = true;
+    cerrar.textContent = '×';
+    cerrar.addEventListener('click', () => dialogo.close());
+    const encabezado = document.createElement('h2');
+    encabezado.textContent = title || titulo;
+    const contenido = document.createElement('p');
+    contenido.textContent = text;
+    dialogo.setAttribute('aria-label', encabezado.textContent);
+    contenido.id = 'hub-alerta-movil-texto';
+    dialogo.setAttribute('aria-describedby', contenido.id);
+    dialogo.append(cerrar, icono, encabezado, contenido);
+    if (action && typeof onAction === 'function') {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'hub-alerta-movil__accion';
+        boton.textContent = action;
+        boton.addEventListener('click', () => { dialogo.close(); onAction(); });
+        dialogo.append(boton);
+    }
+    dialogo.addEventListener('close', () => {
+        dialogo.remove();
+        if (alertasMoviles[0] !== dialogo) return;
+        alertasMoviles.shift();
+        if (alertasMoviles.length) abrirSiguienteAlerta();
+    }, { once: true });
+    alertasMoviles.push(dialogo);
+    if (alertasMoviles.length === 1) abrirSiguienteAlerta();
+    return dialogo;
+}
+
+function abrirSiguienteAlerta() {
+    const dialogo = alertasMoviles[0];
+    document.body.append(dialogo);
+    dialogo.showModal();
+}
 
 export function showNotification({ message, title, variant = 'info', id, action, onAction } = {}) {
     const text = typeof message === 'string' ? message.trim() : '';
@@ -12,6 +71,11 @@ export function showNotification({ message, title, variant = 'info', id, action,
     if (!id && Date.now() - (recent.get(key) || 0) < 500) return null;
     recent.set(key, Date.now());
     for (const [previous, time] of recent) if (Date.now() - time > NOTIFICATION_DURATION) recent.delete(previous);
+    // Los avisos de bandeja con identidad se deduplican con Web Push.
+    // Los mensajes de la interfaz móvil requieren un cierre explícito.
+    if (window.matchMedia?.('(max-width: 767px)')?.matches && (!id || type === 'error' || type === 'warning')) {
+        return mostrarAlertaMovil({ type, text, title, action, onAction });
+    }
     let tray = document.getElementById(TRAY_ID);
     if (!tray) {
         tray = document.createElement('div');
@@ -126,6 +190,9 @@ export function bootNotifications(livewire) {
             })[status] || 'No se pudo completar la operación. Inténtalo de nuevo.';
             showNotification({ message, variant: 'error', ...(status === 419 ? { action: 'Recargar página', onAction: () => location.reload() } : {}) });
         });
+    });
+    document.addEventListener('livewire:navigating', () => {
+        for (const alerta of alertasMoviles.splice(0)) alerta.remove();
     });
     document.addEventListener('livewire:navigated', scheduleFeedback);
     document.addEventListener('livewire:initialized', scheduleFeedback);

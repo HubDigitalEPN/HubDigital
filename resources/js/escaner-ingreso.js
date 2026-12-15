@@ -13,14 +13,23 @@ export function crearEscanerIngreso() {
     return {
         activo: false,
         mensaje: '',
+        error(mensaje) {
+            if (window.matchMedia('(max-width: 767px)').matches && window.hubNotify) {
+                window.hubNotify({ variant: 'error', title: 'Escáner QR', message: mensaje });
+            } else {
+                this.mensaje = mensaje;
+            }
+        },
         async iniciar() {
+            if (this.activo) return;
             if (!navigator.mediaDevices?.getUserMedia) {
-                this.mensaje = 'Abre el QR con la cámara del teléfono o escribe el código del lote.';
+                this.error('La cámara no está disponible. Abre la app en un teléfono con cámara.');
                 return;
             }
             this.activo = true;
             this.mensaje = '';
             const actual = ++sesion;
+            const listo = window.hubEsperaMovil?.('Abriendo la cámara…');
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
                 if (actual !== sesion) {
@@ -32,6 +41,7 @@ export function crearEscanerIngreso() {
                 video.srcObject = flujo;
                 await video.play();
                 const { default: leerQr } = await import('jsqr');
+                listo?.();
                 const canvas = document.createElement('canvas');
                 const contexto = canvas.getContext('2d', { willReadFrequently: true });
                 const limite = Date.now() + 60000;
@@ -39,7 +49,7 @@ export function crearEscanerIngreso() {
                     if (actual !== sesion) return;
                     if (Date.now() > limite) {
                         this.cerrar();
-                        this.mensaje = 'No se leyó el QR. Intenta otra vez o escribe el código del lote.';
+                        this.error('No se pudo leer el QR. Centra el código y vuelve a escanear.');
                         return;
                     }
                     if (video.videoWidth) {
@@ -52,7 +62,9 @@ export function crearEscanerIngreso() {
                         if (qr?.data) {
                             this.cerrar();
                             this.$wire.codigoQr = qr.data;
-                            await this.$wire.abrirPorCodigo();
+                            const terminar = window.hubEsperaMovil?.('Abriendo el lote…');
+                            try { await this.$wire.abrirPorCodigo(); }
+                            finally { terminar?.(); }
                             return;
                         }
                     }
@@ -62,8 +74,8 @@ export function crearEscanerIngreso() {
             } catch {
                 if (actual !== sesion) return;
                 this.cerrar();
-                this.mensaje = 'No se pudo abrir la cámara. Revisa el permiso o escribe el código del lote.';
-            }
+                this.error('No se pudo abrir la cámara. Revisa el permiso de cámara y vuelve a intentarlo.');
+            } finally { listo?.(); }
         },
         cerrar() {
             cerrar();

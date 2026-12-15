@@ -19,15 +19,19 @@ export function crearInstaladorPwa(entorno) {
     return {
         get instalada() { return estado.instalada; },
         get enApp() { return enModoApp(entorno); },
-        get guiaIphone() {
+        get telefonoIphone() {
             const { navigator } = entorno;
-            return !enModoApp(entorno) && (navigator.platform === 'iPhone' || /iPhone/.test(navigator.userAgent ?? ''));
+            return navigator.platform === 'iPhone' || /iPhone/.test(navigator.userAgent ?? '');
         },
+        get guiaIphone() { return this.telefonoIphone && !this.enApp; },
         get telefonoAndroid() {
             const { navigator } = entorno;
             const ua = navigator.userAgent ?? '';
             return (navigator.userAgentData?.platform === 'Android' && navigator.userAgentData.mobile)
                 || /Android.*Mobile/.test(ua);
+        },
+        get sesionAutomatica() {
+            return entorno.isSecureContext && this.enApp && (this.telefonoIphone || this.telefonoAndroid);
         },
         get disponible() { return !estado.instalada && !estado.enProceso && estado.pendiente !== null; },
         async instalar() {

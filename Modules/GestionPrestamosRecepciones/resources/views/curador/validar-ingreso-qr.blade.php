@@ -5,18 +5,26 @@
 
 <div class="hub-transactional-ui hub-depositos-ui hub-workspace hub-recepcion-flujo mx-auto max-w-3xl space-y-5 p-4 sm:p-6" data-validar-ingreso-qr>
     <header>
-        <h1 class="text-2xl font-semibold"><span class="hub-etapa-movil--solo-escritorio">Recepción en ventanilla</span><span class="hub-etapa-movil--solo-telefono">Recepción</span></h1>
-        <p class="hub-recepcion-folio text-text-secondary">{{ $solicitud->numero }} · {{ $solicitud->codigo_qr }}</p>
-        <x-gestionprestamosrecepciones::pasos-recepcion-movil :paso="$solicitud->recepcion_qr_en && ! $flujo->puedeRecibirNuevaEntrega() ? 3 : 2" />
+        <h1 class="text-2xl font-semibold"><span class="hub-etapa-movil--solo-escritorio">Recepción en ventanilla</span><span class="hub-etapa-movil--solo-telefono">Verificación del lote</span></h1>
+        <p class="hub-recepcion-folio text-text-secondary">{{ $solicitud->numero }}<span class="hub-etapa-movil--solo-escritorio"> · {{ $solicitud->codigo_qr }}</span></p>
     </header>
-    @if($registrable)
-        <section class="hub-etapa-movil" aria-labelledby="hub-recepcion-etapa-titulo" x-data>
-            <h2 id="hub-recepcion-etapa-titulo">{{ $flujo->puedeRecibirNuevaEntrega() ? 'Nueva entrega' : 'QR verificado' }}</h2>
-            @if($solicitud->entrega_frascos !== null)<p>{{ $solicitud->entrega_frascos }} frascos previstos</p>@endif
-            <flux:button type="button" variant="primary" icon="inbox-arrow-down" aria-haspopup="dialog" aria-controls="hub-recibir-lote"
-                x-on:click="$dispatch('hub-abrir-hoja', {id: 'hub-recibir-lote'})">Recibir lote</flux:button>
-        </section>
-    @endif
+    <section class="hub-etapa-movil hub-qr-resultado" aria-labelledby="hub-recepcion-etapa-titulo">
+        <div class="hub-qr-estado" @if(!$registrable) data-aviso @endif>
+            <flux:icon :name="$registrable ? 'check-circle' : 'information-circle'" class="size-6" />
+            <h2 id="hub-recepcion-etapa-titulo">{{ $registrable ? 'QR verificado' : 'Lote identificado' }}</h2>
+        </div>
+        <strong class="hub-qr-codigo">{{ $solicitud->codigo_qr }}</strong>
+        @unless($registrable)
+            <p>{{ $solicitud->recepcion_qr_rechazada_en ? 'Entrega no recibida' : ($solicitud->recepcion_qr_en ? 'Lote ya recibido' : $solicitud->estado) }}</p>
+        @endunless
+        <p class="hub-qr-proyecto">{{ $solicitud->solicitud_proyecto ?: 'Proyecto no declarado' }}</p>
+        <p>{{ $solicitud->grupo_animal ?: $solicitud->solicitud_grupo ?: 'Grupo no declarado' }}</p>
+        <dl aria-label="Material declarado">
+            @foreach(['Lotes' => $solicitud->nro_lotes, 'Individuos' => $solicitud->nro_individuos, 'Morfoespecies' => $solicitud->nro_morfoespecies, 'Frascos previstos' => $solicitud->entrega_frascos] as $etiqueta => $cantidad)
+                <div><dt>{{ $etiqueta }}</dt><dd>{{ $cantidad ?? 'Sin dato' }}</dd></div>
+            @endforeach
+        </dl>
+    </section>
     @if($solicitud->entrega_programada_para)
         <details class="hub-recepcion-detalle" open x-data x-init="$el.open = matchMedia('(min-width: 768px)').matches"
             x-on:resize.window="if (matchMedia('(min-width: 768px)').matches) $el.open = true">
@@ -80,7 +88,7 @@
         <flux:callout variant="success" heading="QR auténtico · solicitud aprobada">El enlace está autenticado por HubDigital y corresponde a este expediente. Compara estas características con el documento y el material presentado.</flux:callout>
     @endif
     </div>
-    <details class="hub-recepcion-detalle space-y-3" open x-data x-init="$el.open = matchMedia('(min-width: 768px)').matches"
+    <details class="hub-recepcion-detalle hub-qr-expediente space-y-3" open x-data x-init="$el.open = matchMedia('(min-width: 768px)').matches"
         x-on:resize.window="if (matchMedia('(min-width: 768px)').matches) $el.open = true">
         <summary>Datos del expediente</summary>
         <dl class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
@@ -92,6 +100,7 @@
             <a class="text-science-blue underline" href="{{ route('depositos.ingreso.documento', ['id' => $solicitud->id, 'ver' => 1]) }}" target="_blank" rel="noopener">Ver PDF de ingreso</a>
         @endif
     </details>
+    <a class="hub-qr-finalizar" href="{{ route('dashboard') }}" wire:navigate>Finalizar</a>
     @if($registrable)
         <x-hoja-accion-movil id="hub-recibir-lote" titulo="Registrar recepción">
             <form wire:submit="aprobar" @class(['hub-recepcion-formulario space-y-3 rounded-lg border border-border p-4', 'hub-etapa-movil--solo-escritorio' => $mostrarRechazo])>

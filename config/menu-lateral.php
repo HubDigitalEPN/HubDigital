@@ -13,6 +13,7 @@ $creacion = 'Creación de especímenes';
 
 return [
     'opciones' => [
+        'portal' => $opcion('Portal', 'globe-alt', 'home', Rol::cases()) + ['todosLosPerfiles' => true, 'dispositivo' => 'movil'],
         'dashboard' => $opcion('Dashboard', 'home', 'dashboard', Rol::cases()) + ['todosLosPerfiles' => true],
         'prestamos-depositante' => $grupo('Préstamos', 'document-text', $depositante),
         'mis-solicitudes' => $opcion('Mis solicitudes', 'document-text', 'prestamos.investigador.mis-solicitudes', $depositante, 'prestamos-depositante', ['prestamos.investigador.mis-solicitudes', 'prestamos.investigador.solicitud.*']),

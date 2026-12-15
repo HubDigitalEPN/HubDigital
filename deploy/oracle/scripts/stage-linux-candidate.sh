@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# No heredar la mascara privada de un asistente que tambien crea respaldos.
+# El runtime debe ser legible aunque el asistente use temporales privados.
 umask 0022
 
 # Recibe un bundle fuente ya filtrado y construye/valida un artefacto Linux en

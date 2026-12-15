@@ -59,9 +59,9 @@
                 @else
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="text-sm font-medium">Entradas de menú</span>
-                        @forelse(array_filter($menuOpciones, fn ($opcion) => $opcion['ruta'] === $pantalla) as $opcion)
+                        @forelse($menuOpciones as $opcion)
                             <flux:badge size="sm">
-                                {{ $opcion['texto'] }} · {{ $opcion['visible'] && (in_array($rol, $opcion['roles'], true) || ($opcion['todosLosPerfiles'] ?? false)) ? 'Visible para el perfil' : 'Oculta para el perfil' }}
+                                {{ $opcion['texto'] }} · {{ $opcion['alcance'] }}
                             </flux:badge>
                         @empty
                             <span class="text-sm text-text-secondary">Sin entrada directa.</span>

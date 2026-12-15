@@ -35,7 +35,7 @@
                         <span><strong>Roles</strong></span>
                     </button>
                 @endif
-                <button type="button" x-on:click="section = 'avisos'" class="hub-settings-rail__item hub-cuenta-movil">
+                <button type="button" x-on:click="section = 'avisos'; window.hubPwaNotifications.status()" class="hub-settings-rail__item hub-cuenta-movil">
                     <flux:icon name="bell" class="size-5" />
                     <span><strong>Avisos</strong></span>
                 </button>
@@ -80,6 +80,7 @@
                 <section class="hub-cuenta-movil" x-show="section === 'avisos'" x-cloak aria-labelledby="settings-avisos-title">
                     <h3 id="settings-avisos-title" class="font-display font-semibold text-blue-navy">Avisos del dispositivo</h3>
                     <x-pwa-install-button />
+                    <x-pwa-guia-iphone />
                     <x-pwa-notification-button />
                 </section>
 
@@ -140,8 +141,5 @@
             @csrf
             <button type="submit" class="hub-cuenta-salir" data-hub-logout-movil>Cerrar sesión</button>
         </form>
-        <flux:modal.close>
-            <button type="button" class="hub-hoja-movil__cerrar" aria-label="Cerrar configuración de cuenta">Cerrar</button>
-        </flux:modal.close>
     </div>
 </flux:modal>

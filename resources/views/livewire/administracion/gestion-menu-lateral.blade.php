@@ -44,7 +44,7 @@
                             <option value="{{ $nombreRuta }}">{{ $datosRuta['texto'] }}{{ $datosRuta['grupo'] && isset($grupos[$datosRuta['grupo']]) ? ' · '.$grupos[$datosRuta['grupo']]['texto'] : '' }}</option>
                         @endforeach
                     </flux:select>
-                    <flux:select wire:model="grupo" label="Grupo">
+                    <flux:select wire:model.live="grupo" label="Grupo">
                         <option value="">Menú principal</option>
                         @foreach($grupos as $claveGrupo => $grupoOpcion)
                             <option value="{{ $claveGrupo }}">{{ $grupoOpcion['texto'] }}</option>
@@ -76,7 +76,19 @@
                     @endforeach
                 </fieldset>
             @endforeach
-            <flux:checkbox wire:model="visible" label="Mostrar en el menú" />
+            <div class="grid gap-3 sm:grid-cols-2 sm:items-center">
+                <flux:checkbox wire:model="visible" label="Mostrar en el menú" />
+                <flux:select wire:model="dispositivo" label="Mostrar en" data-menu-dispositivo>
+                    @foreach(\App\Support\MenuLateral::DISPOSITIVOS as $valor => $etiqueta)
+                        <option value="{{ $valor }}">{{ $etiqueta }}</option>
+                    @endforeach
+                </flux:select>
+            </div>
+            @if($tipo === 'grupo')
+                <p class="text-sm text-text-secondary">La visibilidad del grupo también limita dónde aparecen sus opciones.</p>
+            @elseif($grupo !== '' && isset($grupos[$grupo]) && $grupos[$grupo]['dispositivo'] !== 'ambos')
+                <p class="text-sm text-text-secondary">El grupo «{{ $grupos[$grupo]['texto'] }}» se muestra {{ $grupos[$grupo]['dispositivo'] === 'movil' ? 'solo en teléfono' : 'solo en escritorio' }}.</p>
+            @endif
             <div class="flex justify-end gap-2">
                 <flux:modal.close><flux:button>Cancelar</flux:button></flux:modal.close>
                 <flux:button type="submit" variant="primary">Guardar</flux:button>

@@ -2,8 +2,6 @@
     x-data="{
         open: false,
         enMovil: false,
-        pwaStatus: 'checking',
-        pwaMessage: '',
         coords: { left: 0, top: 0 },
         toggle() {
             if (this.open) return this.$refs.panel.close();
@@ -15,6 +13,7 @@
                 this.reposition();
             }
             this.open = true;
+            window.hubPwaNotifications?.status();
         },
         usarHojaMovil() {
             return document.body.classList.contains('hub-sistema') && matchMedia('(max-width: 767px)').matches;
@@ -38,7 +37,6 @@
     x-on:resize.window="ajustarPanel()"
     x-on:scroll.window.capture="open && !enMovil && reposition()"
     x-on:keydown.escape.window="if (open && !enMovil) $refs.panel.close()"
-    x-on:hub-pwa-status.window="pwaStatus = $event.detail.status; pwaMessage = $event.detail.message || ''"
     class="relative"
     data-hub-notification-root>
 
@@ -87,17 +85,8 @@
         </div>
 
         <div class="hub-avisos-permiso border-b border-border bg-bg-main px-4 py-2.5" data-hub-notification-opt-in>
-            <button type="button" x-show="!['enabled', 'install-required', 'unsupported'].includes(pwaStatus)" x-on:click="window.hubPwaNotifications?.enable()"
-                class="hub-avisos-enlace flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-science-blue hover:underline">
-                <flux:icon name="device-phone-mobile" class="size-3.5" />
-                Activar avisos del dispositivo
-            </button>
-            <button type="button" x-show="pwaStatus === 'enabled'" x-on:click="window.hubPwaNotifications?.disable()"
-                class="hub-avisos-enlace flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-bio-green hover:underline">
-                <flux:icon name="check-circle" class="size-3.5" />
-                Avisos activos · Desactivar
-            </button>
-            <p class="mt-1 text-xs text-text-secondary" role="status" x-show="pwaMessage && pwaStatus !== 'enabled'" x-text="pwaMessage"></p>
+            <x-pwa-guia-iphone />
+            <x-pwa-notification-button :permitir-desactivar="true" />
         </div>
 
         <div class="hub-hoja-movil__contenido hub-avisos-lista max-h-96 overflow-y-auto divide-y divide-border">

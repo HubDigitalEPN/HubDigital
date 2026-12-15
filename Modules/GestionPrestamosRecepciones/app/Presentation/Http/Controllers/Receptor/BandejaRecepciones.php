@@ -12,6 +12,7 @@ use Modules\GestionPrestamosRecepciones\Application\Ports\UsuarioNombrePort;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\EstadoSolicitudDeposito;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\RecepcionLoteEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Services\DocumentoIngresoDeposito;
 
 #[Layout('layouts.app', params: ['title' => 'Recepcion de lotes'])]
 final class BandejaRecepciones extends Component
@@ -36,19 +37,33 @@ final class BandejaRecepciones extends Component
      */
     public function abrirPorCodigo(): mixed
     {
+        $this->resetValidation('codigoQr');
         $lectura = trim($this->codigoQr);
-        $ruta = parse_url($lectura, PHP_URL_PATH);
-        if (is_string($ruta) && preg_match('~^/depositos/ingreso/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})/validar/(LOTE-[A-Z0-9]{6})$~iD', $ruta, $qr)) {
+        // Una URL ajena no identifica un lote aunque copie la ruta o el código.
+        $origen = request()->getSchemeAndHttpHost();
+        $ruta = str_starts_with($lectura, $origen.'/') ? substr($lectura, strlen($origen)) : $lectura;
+        if (str_contains($ruta, '://') || str_starts_with($ruta, '//')) {
+            $this->addError('codigoQr', 'Este QR no pertenece al Laboratorio de Invertebrados. Escanea el QR del lote.');
+
+            return null;
+        }
+        $camino = explode('?', $ruta, 2)[0];
+        if (preg_match('~^/depositos/ingreso/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})/validar/(LOTE-[A-Z0-9]{6})$~iD', $camino, $qr)) {
             $solicitud = SolicitudDepositoEloquentModel::query()
                 ->whereKey($qr[1])->where('codigo_qr', strtoupper($qr[2]))
                 ->where('estado', EstadoSolicitudDeposito::AprobadaDocumentalmente->value)->first();
             if ($solicitud === null) {
-                $this->addError('codigoQr', 'El QR no corresponde a un lote aprobado.');
+                $this->addError('codigoQr', 'El lote y el expediente del QR no coinciden o la solicitud no está aprobada.');
+
+                return null;
+            }
+            if (!hash_equals(app(DocumentoIngresoDeposito::class)->urlQr($solicitud), $ruta)) {
+                $this->addError('codigoQr', 'No se pudo verificar la firma del QR. Escanea el comprobante original.');
 
                 return null;
             }
             $lectura = $solicitud->codigo_qr;
-        } elseif (is_string($ruta) && preg_match('~^/prestamos/lote/(LOTE-[A-Z0-9]{6})$~iD', $ruta, $qr)) {
+        } elseif (preg_match('~^/prestamos/lote/(LOTE-[A-Z0-9]{6})$~iD', $ruta, $qr)) {
             $lectura = $qr[1];
         }
         $codigo = mb_strtoupper($lectura);
@@ -56,8 +71,8 @@ final class BandejaRecepciones extends Component
         $this->validate([
             'codigoQr' => ['required', 'regex:/^LOTE-[A-Z0-9]{6}$/'],
         ], [
-            'codigoQr.required' => 'Escanea o ingresa el código QR del lote.',
-            'codigoQr.regex' => 'El código QR no tiene el formato válido de EPN.',
+            'codigoQr.required' => 'Falta el código QR del lote.',
+            'codigoQr.regex' => 'Este QR no corresponde a un lote del laboratorio. Escanea el QR de la solicitud.',
         ]);
 
         $solicitud = SolicitudDepositoEloquentModel::query()

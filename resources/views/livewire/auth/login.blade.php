@@ -66,7 +66,10 @@
             <a href="{{ route('password.request') }}" wire:navigate class="hub-acceso-recuperar-movil">¿Olvidaste tu contraseña?</a>
         @endif
 
-        <template x-if="window.isSecureContext && window.hubPwaInstall?.enApp">
+        <template x-if="window.hubPwaInstall?.sesionAutomatica">
+            <input type="hidden" name="mantener_sesion_app" value="1">
+        </template>
+        <template x-if="window.isSecureContext && window.hubPwaInstall?.enApp && !window.hubPwaInstall.sesionAutomatica">
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-primary">
                 <input type="checkbox" name="mantener_sesion_app" value="1" class="size-4 accent-science-blue">
                 Mantener sesión en este dispositivo

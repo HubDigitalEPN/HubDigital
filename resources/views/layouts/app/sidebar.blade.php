@@ -3,8 +3,13 @@
     use App\Enums\RolUsuario;
 
     $rolActivo = auth()->user()->rolActivo();
-    $entradasMenu = app(\App\Support\MenuLateral::class)->visiblePara($rolActivo);
-    $rutasMenu = collect($entradasMenu)->flatMap(fn ($entrada) => $entrada['ruta'] !== null
+    $saludoMovil = auth()->user()->nombreSaludo();
+    $identidadMovil = ($saludoMovil !== '' ? 'Hola '.$saludoMovil.' - ' : '').$rolActivo->etiqueta();
+    $menu = app(\App\Support\MenuLateral::class);
+    $arbolMenu = $menu->visiblePara($rolActivo);
+    $entradasMenu = $menu->paraDispositivo($arbolMenu, 'escritorio');
+    $entradasMovil = $menu->paraDispositivo($arbolMenu, 'movil');
+    $rutasMenu = collect($entradasMovil)->flatMap(fn ($entrada) => $entrada['ruta'] !== null
         ? [$entrada['ruta']]
         : array_column($entrada['hijos'], 'ruta'))->filter();
     $regresoMovil = match (true) {
@@ -105,13 +110,13 @@
             @if($mostrarRegresoMovil)
                 <a href="{{ route($regresoMovil[0]) }}" wire:navigate class="hub-marca-app hub-retorno-movil" aria-label="Volver a {{ $regresoMovil[1] }}">
                     <flux:icon name="chevron-left" class="hub-marca-app__icono" />
-                    <span><strong>{{ $regresoMovil[1] }}</strong><small>{{ $rolActivo->etiqueta() }}</small></span>
+                    <span><strong>{{ $regresoMovil[1] }}</strong><small>{{ $identidadMovil }}</small></span>
                 </a>
             @else
-                <a href="{{ route('dashboard') }}" wire:navigate class="hub-marca-app" aria-label="Inicio de HubDigital">
+                <div class="hub-marca-app">
                     <x-app-logo-icon class="hub-marca-app__icono" />
-                    <span><strong>HubDigital</strong><small>{{ $rolActivo->etiqueta() }}</small></span>
-                </a>
+                    <span><strong>HubDigital</strong><small>{{ $identidadMovil }}</small></span>
+                </div>
             @endif
 
             <div class="hub-mobile-actions flex items-center justify-end gap-1 text-white">
@@ -202,7 +207,7 @@
         {{ $slot }}
 
         @auth
-            <x-app-mobile-navigation :entradas="$entradasMenu" :rutas="$rutasMenu" />
+            <x-app-mobile-navigation :entradas="$entradasMovil" :rutas="$rutasMenu" />
             <x-account-settings-modal />
             @if(auth()->user()->hasVerifiedEmail() && !auth()->user()->must_change_password)
                 <x-pwa-inicio />

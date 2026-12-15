@@ -39,12 +39,14 @@ if [[ ! -f /srv/hubdigital/current/artisan ]]; then
 fi
 
 if [[ "$EUID" -ne 0 ]]; then exec sudo bash "$self_path" "$action"; fi
-trap 'printf "ERROR en %s. No continue; conserve la salida y los respaldos.\n" "$action" >&2' ERR
+trap 'printf "ERROR en %s. No continue; conserve la salida y los temporales de la operacion.\n" "$action" >&2' ERR
 case "$action" in staging|preparar|activar|reanudar) ;; *) fail 'Use staging, preparar, activar o reanudar.' ;; esac
 
 env_file=/etc/hubdigital/hubdigital.env
-backup="/var/backups/hubdigital/deploy-${package}-prod"
-context="$backup/candidate.json"
+[[ "$package" =~ ^[a-z0-9][a-z0-9._-]*$ && "$archive_name" == "$package-AMBOS.tar.gz" && "$script_name" == "$package-PROD-produccion-vm.sh" ]]
+operation="/var/lib/hubdigital/migration/operacion-${package}-prod"
+[[ ! -L "$operation" ]]
+context="$operation/candidate.json"
 read_env() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d '\r'; }
 [[ -r "$env_file" ]]
 app_url="$(read_env APP_URL)"
@@ -78,37 +80,34 @@ release_command() (
     export -f grep
     "$@"
 )
-ensure_backup() {
+# BEGIN PROD OPERATION
+start_operation() {
     [[ "$(read_env HUBDIGITAL_VALIDATION_MODE)" == false ]]
-    if [[ -e "$backup" ]]; then
-        [[ -f "$backup/BACKUP_OK" && -s "$backup/database.dump" && -s "$backup/hubdigital.env" ]]
-        [[ -s "$backup/services-before.txt" && -s "$backup/scheduler-enabled-before.txt" ]]
-        [[ "$current" == "$(cat "$backup/previous-current")" ]]
-        [[ "$(sed -n 's/^HUBDIGITAL_VALIDATION_MODE=//p' "$backup/hubdigital.env" | tr -d '\r')" == false ]]
-        printf 'Respaldo existente conservado: %s\n' "$backup"
-        return
-    fi
+    [[ "$base_dir" == /tmp || "$base_dir" == "/home/ubuntu/TEMP-BORRAR/$package" ]]
+    [[ "$self_path" == "$base_dir/$script_name" && ! -L "$base_dir/$archive_name" ]]
+    [[ "$(sha256sum "$base_dir/$archive_name" | awk '{print $1}')" == "$source_sha" ]]
+    local previous_commit
     previous_commit="$(jq -er .git_commit "$current/SOURCE-METADATA.json")"
     [[ "$previous_commit" =~ ^[0-9a-f]{40}$ && "$previous_commit" != "$commit" ]]
-    db_name="$(read_env DB_DATABASE)"
-    [[ "$db_name" =~ ^[A-Za-z_][A-Za-z0-9_]{0,44}$ ]]
-    install -d -m 0700 "$backup"
-    printf '%s\n' "$current" > "$backup/previous-current"
-    install -m 0600 "$env_file" "$backup/hubdigital.env"
-    cp -a /etc/nginx/sites-available/hubdigital "$backup/nginx-hubdigital"
-    cp -a "$current" "$backup/previous-release"
-    for unit in hubdigital-worker.service hubdigital-r2-signatures.service hubdigital-schedule.service \
-        hubdigital-schedule.timer php8.4-fpm.service nginx.service; do
-        printf '%s=%s\n' "$unit" "$(systemctl is-active "$unit" || true)" >> "$backup/services-before.txt"
-    done
-    printf '%s\n' "$(systemctl is-enabled hubdigital-schedule.timer 2>/dev/null || true)" > "$backup/scheduler-enabled-before.txt"
-    runuser -u postgres -- pg_dump --format=custom --dbname="$db_name" > "$backup/database.dump"
-    chmod 0600 "$backup/database.dump"
-    [[ -s "$backup/database.dump" ]]
-    pg_restore --list "$backup/database.dump" > "$backup/database-contents.txt"
-    touch "$backup/BACKUP_OK"
-    printf 'RESPALDO_OK=%s\n' "$backup"
+    if [[ -e "$operation" ]]; then
+        [[ -f "$operation/CONTEXT_OK" && ! -e "$context" ]]
+        [[ "$current" == "$(cat "$operation/previous-current")" && "$base_dir" == "$(cat "$operation/transfer-dir")" ]]
+        return
+    fi
+    # Solo metadatos para encadenar las etapas y recuperar el estado del servicio.
+    install -d -m 0700 "$operation"
+    printf '%s\n' "$current" > "$operation/previous-current"
+    printf '%s\n' "$base_dir" > "$operation/transfer-dir"
+    printf '%s\n' "$(systemctl is-active hubdigital-schedule.timer || true)" > "$operation/scheduler-active"
+    printf '%s\n' "$(systemctl is-enabled hubdigital-schedule.timer 2>/dev/null || true)" > "$operation/scheduler-enabled"
+    touch "$operation/CONTEXT_OK"
 }
+transfer_directory() {
+    transfer_dir="$(cat "$operation/transfer-dir")"
+    [[ "$transfer_dir" == /tmp || "$transfer_dir" == "/home/ubuntu/TEMP-BORRAR/$package" ]]
+    [[ "$(readlink -f -- "$transfer_dir")" == "$transfer_dir" ]]
+}
+# END PROD OPERATION
 load_candidate() {
     [[ -s "$context" && "$(jq -er .git_commit "$context")" == "$commit" ]]
     release_id="$(jq -er .release_id "$context")"
@@ -120,15 +119,20 @@ load_candidate() {
 }
 
 stage_production() {
-    [[ "$(sha256sum "$backup/source.tar.gz" | awk '{print $1}')" == "$source_sha" ]]
-    tar -xOzf "$backup/source.tar.gz" deploy/oracle/scripts/stage-linux-candidate.sh > "$backup/stage-linux-candidate.sh"
-    chmod 0700 "$backup/stage-linux-candidate.sh"
-    # Los respaldos siguen privados con 077. Solo el runtime debe ser legible
-    # por www-data: tar --no-same-permissions hereda la mascara de este hijo.
-    (umask 0022; bash "$backup/stage-linux-candidate.sh" "$backup/source.tar.gz") 2>&1 | tee "$backup/staging.log"
-    candidate="$(awk -F= '$1 == "candidate" {print $2}' "$backup/staging.log" | tail -n 1)"
-    checksum="$(awk -F= '$1 == "checksum" {print $2}' "$backup/staging.log" | tail -n 1)"
-    stage_dir="$(awk -F= '$1 == "staging" {print $2}' "$backup/staging.log" | tail -n 1)"
+    transfer_directory
+    # Usar el paquete transferido. El descriptor fija el archivo durante la verificación y extracción.
+    local archive="$transfer_dir/$archive_name"
+    [[ -f "$archive" && ! -L "$archive" ]]
+    exec 8< "$archive"
+    local source="/proc/$$/fd/8"
+    [[ "$(sha256sum "$source" | awk '{print $1}')" == "$source_sha" ]]
+    tar -xOzf "$source" deploy/oracle/scripts/stage-linux-candidate.sh > "$operation/stage-linux-candidate.sh"
+    chmod 0700 "$operation/stage-linux-candidate.sh"
+    (umask 0022; bash "$operation/stage-linux-candidate.sh" "$source") 2>&1 | tee "$operation/staging.log"
+    exec 8<&-
+    candidate="$(awk -F= '$1 == "candidate" {print $2}' "$operation/staging.log" | tail -n 1)"
+    checksum="$(awk -F= '$1 == "checksum" {print $2}' "$operation/staging.log" | tail -n 1)"
+    stage_dir="$(awk -F= '$1 == "staging" {print $2}' "$operation/staging.log" | tail -n 1)"
     [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]
     release_id="${checksum:0:16}"
     [[ "$stage_dir" == "/srv/hubdigital/staging/$release_id" && "$candidate" =~ ^hubdigital-${commit}-[0-9a-f]{12}\.tar\.gz$ ]]
@@ -144,10 +148,8 @@ stage_production() {
 case "$action" in
 staging)
     [[ -f "$base_dir/$archive_name" ]]
-    ensure_backup
-    [[ ! -e "$context" && ! -e "$backup/source.tar.gz" ]]
-    install -m 0600 "$base_dir/$archive_name" "$backup/source.tar.gz"
-    install -m 0700 "$self_path" "$backup/operar-produccion.sh"
+    start_operation
+    install -m 0700 "$self_path" "$operation/operar-produccion.sh"
     stage_production
     # Conservar la copia transferida hasta finalizar TODA la activacion PROD.
     if [[ "$(dirname -- "$base_dir")" == /home/ubuntu/TEMP-BORRAR ]]; then
@@ -158,85 +160,83 @@ staging)
     fi
     printf '\nCandidato PROD preparado correctamente: %s\n' "$release_id"
     printf '\nCOPIE Y PEGUE EN ESTA VM (CON MIGRACIONES):\n'
-    printf 'sudo bash %q preparar\n' "$backup/operar-produccion.sh"
+    printf 'sudo bash %q preparar\n' "$operation/operar-produccion.sh"
     ;;
 preparar)
     load_candidate
-    [[ -f "$backup/BACKUP_OK" && "$current" == "$(cat "$backup/previous-current")" ]]
+    [[ -f "$operation/CONTEXT_OK" && "$current" == "$(cat "$operation/previous-current")" ]]
     [[ ! -e "$release_dir" ]]
     if [[ "${2:-}" == --recuperacion-permisos ]]; then
         [[ "$(read_env HUBDIGITAL_VALIDATION_MODE)" == true && -f "$current/storage/framework/down" ]]
-        grep -Fxq "$release_id" "$backup/PERMISSIONS_RECOVERY_READY"
-        fresh_dump="$backup/database-before-retry-$release_id.dump"
+        grep -Fxq "$release_id" "$operation/PERMISSIONS_RECOVERY_READY"
+        started="$operation/RETRY_STARTED"
     else
         [[ -z "${2:-}" && "$(read_env HUBDIGITAL_VALIDATION_MODE)" == false ]]
-        fresh_dump="$backup/database-before-activation.dump"
+        started="$operation/PREPARATION_STARTED"
     fi
-    [[ ! -e "$fresh_dump" ]]
+    [[ ! -e "$started" ]]
     [[ "$(read_env HUBDIGITAL_ALLOW_AUTH_EMAILS)" == true && "$(read_env MAIL_MAILER)" == smtp ]]
     [[ "$(jq -er .git_commit "$stage_dir/SOURCE-METADATA.json")" == "$commit" ]]
     db_name="$(read_env DB_DATABASE)"
     [[ "$db_name" =~ ^[A-Za-z_][A-Za-z0-9_]{0,44}$ ]]
     artisan_at "$current" down --retry=60 --no-interaction
     stop_writers
-    runuser -u postgres -- pg_dump --format=custom --dbname="$db_name" > "$fresh_dump"
-    chmod 0600 "$fresh_dump"
-    [[ -s "$fresh_dump" ]]
-    pg_restore --list "$fresh_dump" > "$fresh_dump.contents.txt"
+    touch "$started"
     sed -i 's/^HUBDIGITAL_VALIDATION_MODE=.*/HUBDIGITAL_VALIDATION_MODE=true/' "$env_file"
     [[ "$(read_env HUBDIGITAL_VALIDATION_MODE)" == true ]]
     (umask 0022; release_command env HUBDIGITAL_DEPLOY_HOSTNAME=labinvepn.org APPLY_MIGRATIONS=1 HUBDIGITAL_DEFER_ACTIVATION=1 \
         "$stage_dir/deploy/oracle/scripts/deploy-release.sh" \
         "/srv/hubdigital/staging/$candidate" "/srv/hubdigital/staging/$candidate.sha256") \
-        2>&1 | tee "$backup/preparar.log"
+        2>&1 | tee "$operation/preparar.log"
     # BEGIN PROD AUTOMATIC ACTIVATION
     [[ "$(jq -er .estado "$state_file")" == validado_en_mantenimiento ]]
-    touch "$backup/PREPARED_OK"
+    touch "$operation/PREPARED_OK"
     printf '\nRelease PROD preparada en mantenimiento: %s\n' "$release_id"
     printf 'Preparacion aprobada. Continuando con la activacion completa de PROD...\n'
-    exec bash "$backup/operar-produccion.sh" activar
+    exec bash "$operation/operar-produccion.sh" activar
     # END PROD AUTOMATIC ACTIVATION
     ;;
 reanudar)
     # Solo recupera el fallo anterior a Artisan causado por permisos privados.
     # No restaura la base ni altera las fuentes del commit publicado.
     load_candidate
-    [[ -f "$backup/BACKUP_OK" && -s "$backup/database-before-activation.dump" ]]
-    [[ "$current" == "$(cat "$backup/previous-current")" && -f "$current/storage/framework/down" ]]
+    [[ -f "$operation/CONTEXT_OK" && -f "$operation/PREPARATION_STARTED" ]]
+    [[ "$current" == "$(cat "$operation/previous-current")" && -f "$current/storage/framework/down" ]]
     [[ "$(read_env HUBDIGITAL_VALIDATION_MODE)" == true && ! -e "$state_file" ]]
-    [[ ! -e "$backup/PREPARED_OK" && ! -e "$backup/ACTIVATED_OK" && ! -e "$backup/PRODUCTION_OK" ]]
+    [[ ! -e "$operation/PREPARED_OK" && ! -e "$operation/ACTIVATED_OK" && ! -e "$operation/PRODUCTION_OK" ]]
     [[ -f "$release_dir/artisan" && "$(jq -er .git_commit "$release_dir/SOURCE-METADATA.json")" == "$commit" ]]
-    grep -Fxq 'Could not open input file: artisan' "$backup/preparar.log"
+    grep -Fxq 'Could not open input file: artisan' "$operation/preparar.log"
     if runuser -u www-data -- test -r "$release_dir/artisan"; then
         fail 'Artisan ya es legible; el fallo no coincide con esta recuperacion. Conserve la salida.'
     fi
-    incident="$backup/incidente-permisos-$release_id"
+    incident="$operation/incidente-permisos-$release_id"
     [[ ! -e "$incident" ]]
     install -d -m 0700 "$incident"
-    cp -p "$context" "$backup/preparar.log" "$backup/staging.log" "$incident/"
-    cp -p "/srv/hubdigital/staging/$candidate" "/srv/hubdigital/staging/$candidate.sha256" "$incident/"
+    cp -p "$context" "$operation/preparar.log" "$operation/staging.log" "$incident/"
     stat -c '%a %U:%G %n' "$release_dir/artisan" "$release_dir/bootstrap" "$release_dir/vendor" > "$incident/permisos.txt"
     stop_writers
-    install -m 0700 "$self_path" "$backup/operar-produccion.sh"
+    if [[ "$self_path" != "$operation/operar-produccion.sh" ]]; then
+        install -m 0700 "$self_path" "$operation/operar-produccion.sh"
+    fi
     stage_production
     [[ ! -e "/srv/hubdigital/releases/$release_id" ]]
-    printf '%s\n' "$release_id" > "$backup/PERMISSIONS_RECOVERY_READY"
+    printf '%s\n' "$release_id" > "$operation/PERMISSIONS_RECOVERY_READY"
     printf '\nCandidato reconstruido con permisos de runtime. Reanudando la preparacion completa...\n'
-    exec bash "$backup/operar-produccion.sh" preparar --recuperacion-permisos
+    exec bash "$operation/operar-produccion.sh" preparar --recuperacion-permisos
     ;;
 activar)
     load_candidate
-    [[ -f "$backup/PREPARED_OK" && ! -e "$backup/PRODUCTION_OK" ]]
-    [[ "$current" == "$(cat "$backup/previous-current")" ]]
+    [[ -f "$operation/PREPARED_OK" && ! -e "$operation/PRODUCTION_OK" ]]
+    [[ "$current" == "$(cat "$operation/previous-current")" ]]
     [[ "$(jq -er .git_commit "$release_dir/SOURCE-METADATA.json")" == "$commit" ]]
     release_command env HUBDIGITAL_DEPLOY_HOSTNAME=labinvepn.org \
         "$release_dir/deploy/oracle/scripts/activate-release.sh" "$release_id" \
-        2>&1 | tee "$backup/activar.log"
+        2>&1 | tee "$operation/activar.log"
     [[ "$(readlink -f /srv/hubdigital/current)" == "$release_dir" ]]
     [[ "$(jq -er .estado "$state_file")" == activo_local_validacion ]]
-    touch "$backup/ACTIVATED_OK"
+    touch "$operation/ACTIVATED_OK"
     # Completa PROD en esta misma orden; no obliga a un cuarto comando en la VM.
-    [[ "$(sed -n 's/^HUBDIGITAL_VALIDATION_MODE=//p' "$backup/hubdigital.env" | tr -d '\r')" == false ]]
+    [[ -f "$operation/CONTEXT_OK" && -f "$operation/PREPARATION_STARTED" ]]
     [[ "$(read_env HUBDIGITAL_VALIDATION_MODE)" == true ]]
     stop_writers
     sed -i 's/^HUBDIGITAL_VALIDATION_MODE=.*/HUBDIGITAL_VALIDATION_MODE=false/' "$env_file"
@@ -247,11 +247,11 @@ activar)
         systemctl restart hubdigital-r2-signatures.service
         systemctl is-active --quiet hubdigital-r2-signatures.service
     fi
-    case "$(cat "$backup/scheduler-enabled-before.txt")" in
+    case "$(cat "$operation/scheduler-enabled")" in
         enabled) systemctl enable hubdigital-schedule.timer ;;
         enabled-runtime) systemctl enable --runtime hubdigital-schedule.timer ;;
     esac
-    if grep -Fxq 'hubdigital-schedule.timer=active' "$backup/services-before.txt"; then
+    if grep -Fxq active "$operation/scheduler-active"; then
         systemctl start hubdigital-schedule.timer
         systemctl is-active --quiet hubdigital-schedule.timer
     fi
@@ -267,16 +267,30 @@ activar)
         printf 'HTTP_OK=%s:%s\n' "$endpoint" "$status"
     done
     curl --fail --silent --show-error --max-time 30 -H 'Cache-Control: no-cache' \
-        https://labinvepn.org/version > "$backup/version-publica.json"
-    [[ "$(jq -er .commit "$backup/version-publica.json")" == "$commit" ]]
+        https://labinvepn.org/version > "$operation/version-publica.json"
+    [[ "$(jq -er .commit "$operation/version-publica.json")" == "$commit" ]]
     jq -n --arg commit "$commit" --arg id "$release_id" --arg completed "$(date --utc +%FT%TZ)" \
         '{environment:"prod",git_commit:$commit,release_id:$id,validation_mode:false,completed_at_utc:$completed}' \
         > "/var/lib/hubdigital/migration/production-activation-$release_id.json"
     chmod 0600 "/var/lib/hubdigital/migration/production-activation-$release_id.json"
-    touch "$backup/PRODUCTION_OK"
-    if ! "$release_dir/deploy/oracle/scripts/cleanup-transfer-temporaries.sh" "$release_id"; then
+    touch "$operation/PRODUCTION_OK"
+    # BEGIN PROD FINISH
+    transfer_directory
+    if [[ "$transfer_dir" == /tmp ]]; then
+        if [[ -f "/tmp/$archive_name" && ! -L "/tmp/$archive_name" && -f "/tmp/$script_name" && ! -L "/tmp/$script_name" ]] \
+            && [[ "$(sha256sum "/tmp/$archive_name" | awk '{print $1}')" == "$source_sha" ]] \
+            && cmp -s -- "/tmp/$script_name" "$operation/operar-produccion.sh"; then
+            rm -f -- "/tmp/$archive_name" "/tmp/$script_name"
+        else
+            printf 'ADVERTENCIA: revise los archivos transferidos, se conservaron por falta de coincidencia.\n' >&2
+        fi
+    elif ! "$release_dir/deploy/oracle/scripts/cleanup-transfer-temporaries.sh" "$release_id"; then
         printf 'ADVERTENCIA: PROD esta activo; queda pendiente limpiar TEMP-BORRAR.\n' >&2
     fi
-    printf '\nPRODUCCION_COMPLETA_OK=%s\nCOMMIT_PUBLICO=%s\nRESPALDO=%s\n' "$release_id" "$commit" "$backup"
+    if [[ -f "$operation/PRODUCTION_OK" && "$(readlink -f -- "$operation")" == "$operation" && "$operation" == "/var/lib/hubdigital/migration/operacion-$package-prod" ]]; then
+        rm -rf -- "$operation" || printf 'ADVERTENCIA: queda pendiente retirar el estado temporal de la operacion.\n' >&2
+    fi
+    # END PROD FINISH
+    printf '\nPRODUCCION_COMPLETA_OK=%s\nCOMMIT_PUBLICO=%s\n' "$release_id" "$commit"
     ;;
 esac

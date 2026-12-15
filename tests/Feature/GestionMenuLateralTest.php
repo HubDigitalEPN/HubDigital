@@ -1,12 +1,65 @@
 <?php
 
 use App\Enums\RolUsuario;
+use App\Livewire\Administracion\GestionAccesos;
 use App\Livewire\Administracion\GestionMenuLateral;
 use App\Models\User;
 use App\Support\MenuLateral;
 use Livewire\Livewire;
 
 uses(Tests\DatabaseFeatureTestCase::class);
+
+test('la visibilidad por dispositivo conserva permisos y filtra grupos, menú y atajos', function (): void {
+    $curador = User::where('email_normalizado', 'adrian.troya@epn.edu.ec')->first()
+        ?? User::factory()->curador()->create(['email' => 'adrian.troya@epn.edu.ec', 'must_change_password' => false]);
+    $this->actingAs($curador)->withSession(['rol_activo' => RolUsuario::CURADOR->value]);
+    $menu = app(MenuLateral::class);
+    $opcion = $menu->opciones()['recepcion-fisica'];
+    unset($opcion['dispositivo']);
+    $menu->guardar('recepcion-fisica', $opcion);
+    $arbol = static fn (string $dispositivo, RolUsuario $rol = RolUsuario::RECEPTOR): array =>
+        $menu->paraDispositivo($menu->visiblePara($rol), $dispositivo);
+    $recepcion = static fn (array $arbol): bool => isset($arbol['depositos-equipo']['hijos']['recepcion-fisica']);
+    $editar = static fn (string $clave) => Livewire::test(GestionMenuLateral::class)->call('editar', $clave);
+
+    expect($recepcion($arbol('movil')))->toBeTrue()
+        ->and($recepcion($arbol('escritorio')))->toBeTrue()
+        ->and($arbol('movil'))->toHaveKey('portal')
+        ->and($arbol('escritorio'))->not->toHaveKey('portal');
+    $editar('recepcion-fisica')->assertSet('dispositivo', 'ambos')
+        ->set('dispositivo', 'invalido')->call('guardar')->assertHasErrors('dispositivo');
+    foreach (['movil', 'escritorio', 'ambos'] as $destino) {
+        $editar('recepcion-fisica')->set('dispositivo', $destino)->call('guardar')->assertHasNoErrors();
+        expect($menu->opciones()['recepcion-fisica']['roles'])->toEqual($opcion['roles'])
+            ->and($recepcion($arbol('movil')))->toBe($destino !== 'escritorio')
+            ->and($recepcion($arbol('escritorio')))->toBe($destino !== 'movil')
+            ->and($recepcion($arbol('movil', RolUsuario::DEPOSITANTE)))->toBeFalse();
+        $editar('recepcion-fisica')->assertSet('dispositivo', $destino)
+            ->call('nueva')->assertSet('dispositivo', 'ambos');
+    }
+    $editar('depositos-equipo')->set('dispositivo', 'escritorio')->call('guardar')->assertHasNoErrors();
+    expect($arbol('movil'))->not->toHaveKey('depositos-equipo')
+        ->and($recepcion($arbol('escritorio')))->toBeTrue();
+    $editar('recepcion-fisica')->set('dispositivo', 'movil')->call('guardar')->assertHasNoErrors();
+    $editar('revision-documental')->set('dispositivo', 'movil')->call('guardar')->assertHasNoErrors();
+    expect($arbol('escritorio'))->not->toHaveKey('depositos-equipo');
+});
+
+test('la consulta inversa indica en qué dispositivo se ve realmente la entrada del perfil', function (): void {
+    $curador = User::where('email_normalizado', 'adrian.troya@epn.edu.ec')->first()
+        ?? User::factory()->curador()->create(['email' => 'adrian.troya@epn.edu.ec', 'must_change_password' => false]);
+    $this->actingAs($curador)->withSession(['rol_activo' => RolUsuario::CURADOR->value]);
+    $menu = app(MenuLateral::class);
+    $menu->guardar('depositos-equipo', array_replace($menu->opciones()['depositos-equipo'], ['dispositivo' => 'movil']));
+    $consulta = Livewire::test(GestionAccesos::class)
+        ->assertSet('pantalla', 'prestamos.receptor.depositos')
+        ->assertSee('Recepción física · Solo teléfono');
+    $menu->guardar('recepcion-fisica', array_replace($menu->opciones()['recepcion-fisica'], ['dispositivo' => 'escritorio']));
+    $consulta->call('$refresh')->assertSee('Recepción física · Oculta para el perfil');
+    $menu->guardar('depositos-equipo', array_replace($menu->opciones()['depositos-equipo'], ['dispositivo' => 'ambos']));
+    $consulta->call('$refresh')->assertSee('Recepción física · Solo escritorio')
+        ->set('rol', RolUsuario::DEPOSITANTE->value)->assertSee('Recepción física · Oculta para el perfil');
+});
 
 test('el árbol usa las opciones del rol elegido en el mismo orden que el menú lateral', function (): void {
     $this->actingAs(User::factory()->administrador()->create(['must_change_password' => false]));

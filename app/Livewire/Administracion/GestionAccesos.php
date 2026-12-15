@@ -156,11 +156,38 @@ final class GestionAccesos extends Component
         return $controles + array_map(static fn ($fila) => $fila->etiqueta, $permisos->inventario($this->pantalla));
     }
 
+    private function entradasDePantalla(MenuLateral $menu, RolUsuario|PerfilPersonalizado $perfil): array
+    {
+        $opciones = $menu->opciones();
+        $entradas = array_filter($opciones, fn (array $opcion): bool => $opcion['ruta'] === $this->pantalla);
+        if (!$entradas) {
+            return [];
+        }
+
+        // La consulta inversa debe reflejar también los límites del grupo y el acceso del perfil.
+        $arbol = $menu->visiblePara($perfil, $opciones);
+        $movil = $menu->paraDispositivo($arbol, 'movil');
+        $escritorio = $menu->paraDispositivo($arbol, 'escritorio');
+        foreach ($entradas as $clave => $entrada) {
+            $grupo = $entrada['grupo'];
+            $enMovil = isset($movil[$clave]) || isset($movil[$grupo]['hijos'][$clave]);
+            $enEscritorio = isset($escritorio[$clave]) || isset($escritorio[$grupo]['hijos'][$clave]);
+            $entradas[$clave]['alcance'] = match (true) {
+                $enMovil && $enEscritorio => MenuLateral::DISPOSITIVOS['ambos'],
+                $enMovil => MenuLateral::DISPOSITIVOS['movil'],
+                $enEscritorio => MenuLateral::DISPOSITIVOS['escritorio'],
+                default => 'Oculta para el perfil',
+            };
+        }
+
+        return $entradas;
+    }
+
     public function render(PermisosPantalla $permisos, MenuLateral $menu): View
     {
         $pantallas = $this->panel === 'permisos' ? $permisos->catalogo() : [];
         $roles = $this->panel === 'permisos' ? PerfilPersonalizado::perfiles() : collect();
-        $menuOpciones = $this->panel === 'permisos' ? $menu->opciones() : [];
+        $menuOpciones = $roles->has($this->rol) ? $this->entradasDePantalla($menu, $roles->get($this->rol)) : [];
         $controles = $this->panel === 'permisos' && !$permisos->administracion($this->pantalla)
             ? $this->controles($permisos) : [];
 

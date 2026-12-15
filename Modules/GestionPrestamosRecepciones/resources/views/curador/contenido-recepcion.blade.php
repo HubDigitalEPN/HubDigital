@@ -2,7 +2,6 @@
     <header>
         <h1 class="text-2xl font-semibold">Contenido recibido<span class="hub-etapa-movil--solo-escritorio"> · {{ $solicitud->numero }}</span></h1>
         <p class="hub-recepcion-folio hub-etapa-movil--solo-telefono text-text-secondary">{{ $solicitud->numero }}</p>
-        <x-gestionprestamosrecepciones::pasos-recepcion-movil :paso="$solicitud->contenido_validado_en ? 4 : 3" />
     </header>
     <a class="hub-contenido-consulta text-science-blue underline" href="{{ route('prestamos.curador.deposito.revisar', $solicitud->id) }}" wire:navigate>Consultar solicitud y matriz declarada</a>
     @if($discrepancia && ! $solicitud->contenido_validado_en)

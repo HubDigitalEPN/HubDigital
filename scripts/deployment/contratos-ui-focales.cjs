@@ -562,7 +562,7 @@ definitions.perfiles_catalogo = {
     sources: ['config/menu-lateral.php', 'config/permisos-menu.php', 'app/Support/AccesoMenu.php', 'app/Support/MenuLateral.php', 'app/Models/PerfilPersonalizado.php',
         'app/Livewire/Administracion/GestionMenuLateral.php', 'resources/views/livewire/administracion/gestion-menu-lateral.blade.php',
         'resources/views/livewire/administracion/menu-lateral-nodo.blade.php'],
-    checks: ['pantalla', 'indicador', 'consulta', 'edicion', 'validacion', 'importacion', 'rolesActuales', 'dialogo', 'registroPrestamos', 'administracion', 'cancelado'],
+    checks: ['pantalla', 'indicador', 'consulta', 'edicion', 'validacion', 'importacion', 'rolesActuales', 'dialogo', 'registroPrestamos', 'administracion', 'cancelado', 'dispositivos'],
 };
 for(const file of definitions.perfiles_catalogo.sources) {
     (owner[file] ??= []).push('perfiles_catalogo');
@@ -603,9 +603,10 @@ definitions.app_movil={
         'resources/views/components/app-mobile-navigation.blade.php','resources/views/components/tecnico-inicio-movil.blade.php',
         'resources/views/components/account-settings-modal.blade.php','resources/views/livewire/dashboard/perfil-panel.blade.php',
         'resources/views/livewire/campana-notificaciones.blade.php','resources/views/components/pwa-notification-button.blade.php',
-        'resources/js/pwa-notifications.js','Modules/GestionPrestamosRecepciones/resources/views/components/pasos-recepcion-movil.blade.php',
+        'resources/js/pwa-notifications.js','resources/js/hub-notifications.js','resources/js/hub-acciones-moviles.js','resources/js/escaner-ingreso.js',
+        'app/Support/MenuLateral.php','config/menu-lateral.php',
         'Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','public/css/sistema-movil.css'],
-    checks:['marco','inicio','avisos','cuenta','menu','contraste','recepcion','ajuste'],
+    checks:['marco','inicio','avisos','cuenta','menu','contraste','recepcion','ajuste','portal','identidad','alertas'],
 };
 definitions.pwa_inicio={
     sources:['resources/js/pwa-inicio.js','resources/js/pwa-notifications.js','resources/js/pwa-install.js',

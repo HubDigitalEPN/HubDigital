@@ -36,6 +36,7 @@ final class GestionMenuLateral extends Component
     public array $roles = [];
     public array $permisos = [];
     public bool $visible = true;
+    public string $dispositivo = 'ambos';
 
     public function boot(): void
     {
@@ -58,7 +59,7 @@ final class GestionMenuLateral extends Component
     public function nueva(): void
     {
         abort_unless(auth()->user()?->esAdministrador(), 403);
-        $this->reset('edicion', 'tipo', 'texto', 'ruta', 'grupo', 'roles', 'permisos', 'visible');
+        $this->reset('edicion', 'tipo', 'texto', 'ruta', 'grupo', 'roles', 'permisos', 'visible', 'dispositivo');
         $this->resetValidation();
         $this->modal('editor-menu-lateral')->show();
     }
@@ -77,6 +78,7 @@ final class GestionMenuLateral extends Component
             : $opcion['roles'];
         $this->permisos = array_map(fn (array $acciones): array => array_fill_keys($acciones, true), $opcion['permisos'] ?? []);
         $this->visible = $opcion['visible'];
+        $this->dispositivo = $opcion['dispositivo'];
         $this->resetValidation();
         $this->modal('editor-menu-lateral')->show();
     }
@@ -113,9 +115,11 @@ final class GestionMenuLateral extends Component
                 'permisos.*' => ['array'],
                 'permisos.*.*' => ['boolean'],
                 'visible' => ['boolean'],
+                'dispositivo' => ['required', Rule::in(array_keys(MenuLateral::DISPOSITIVOS))],
             ], [
                 'roles.required' => 'Selecciona al menos un rol.',
                 'roles.*.in' => 'El rol seleccionado no tiene acceso a este destino.',
+                'dispositivo.in' => 'Elige teléfono, escritorio o ambos.',
             ]);
 
             $permisos = [];
@@ -132,6 +136,9 @@ final class GestionMenuLateral extends Component
                 'roles' => array_values($this->roles),
                 'permisos' => $permisos,
                 'visible' => $this->visible,
+                'dispositivo' => $this->dispositivo,
+                'todosLosPerfiles' => ($original['todosLosPerfiles'] ?? false)
+                    && $original['ruta'] === $this->ruta && !array_diff($perfiles->keys()->all(), $this->roles),
             ]);
         });
 

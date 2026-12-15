@@ -23,7 +23,9 @@
                 <span class="pl-5 {{ $opcion['ruta'] === null ? 'font-semibold' : '' }}">{{ $opcion['texto'] }}</span>
             @endif
         </div>
-        <span class="text-xs font-medium text-text-secondary">{{ $opcion['visible'] ? 'Visible' : 'Oculta' }}</span>
+        <span class="text-xs font-medium text-text-secondary" data-menu-visibilidad>
+            {{ $opcion['visible'] ? \App\Support\MenuLateral::DISPOSITIVOS[$opcion['dispositivo']] : 'Oculta' }}
+        </span>
         <span class="w-full text-xs text-text-secondary sm:w-auto sm:basis-1/2">
         {{ implode(', ', array_map(fn ($rol) => $etiquetasRoles[$rol] ?? $rol, $opcion['roles'])) }}
         </span>

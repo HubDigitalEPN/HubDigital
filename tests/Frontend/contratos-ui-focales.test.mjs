@@ -36,11 +36,16 @@ test('los contratos de depósitos y Pasante seleccionan exclusivamente sus panta
     assert.deepEqual(impact.focalScope(['tests/Browser/contratos-ui-focales.mjs']),[]);
     assert.deepEqual(impact.focalScope(['resources/views/components/catalogo-ayuda.blade.php']),
         ['catalogo_alta','catalogo_importacion','depositos_contenido']);
-    assert.deepEqual(impact.focalScope(['resources/js/escaner-ingreso.js']),['recepcion_pwa']);
+    // La portada móvil abre el escáner directamente, sin el asistente de pasos.
+    assert.deepEqual(impact.focalScope(['resources/js/escaner-ingreso.js']).sort(),['app_movil','recepcion_pwa']);
     assert.deepEqual(impact.focalScope(['Modules/GestionPrestamosRecepciones/resources/views/components/pasos-recepcion-movil.blade.php']).sort(),
-        ['app_movil','depositos_contenido','recepcion_pwa']);
+        ['depositos_contenido','recepcion_pwa']);
+    assert.deepEqual(impact.focalScope(['Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php']).sort(),
+        ['app_movil','depositos_contenido']);
     assert.deepEqual(impact.focalScope(['Modules/GestionPrestamosRecepciones/resources/views/curador/gestion-acta-recepcion.blade.php']),['acta_editable']);
-    assert.deepEqual(impact.focalScope(['resources/js/hub-acciones-moviles.js']).sort(),['acta_editable','recepcion_pwa']);
+    assert.deepEqual(impact.focalScope(['resources/js/hub-acciones-moviles.js']).sort(),['acta_editable','app_movil','recepcion_pwa']);
+    assert.deepEqual(impact.focalScope(['resources/js/hub-notifications.js']).sort(),['app_movil','catalogo_alta','catalogo_importacion']);
+    assert.deepEqual(impact.focalScope(['resources/js/pwa-notifications.js']).sort(),['app_movil','pwa_inicio']);
 });
 
 test('alta y taxones seleccionan el inventario afectado y los consumidores del popup compartido', async () => {

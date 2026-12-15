@@ -24,10 +24,18 @@
 
 <div x-data="{ menuAbierto: false }" x-on:resize.window="if (!matchMedia('(max-width: 767px)').matches && menuAbierto) $refs.menu.close()">
     <nav class="hub-navegacion-movil" aria-label="Navegación de HubDigital">
-        <a href="{{ route('dashboard') }}" wire:navigate @if(request()->routeIs('dashboard')) aria-current="page" @endif>
-            <flux:icon name="home" />
-            <span>Inicio</span>
-        </a>
+        @if($rutas->contains('home'))
+            <a href="{{ route('home') }}">
+                <flux:icon name="globe-alt" />
+                <span>Portal</span>
+            </a>
+        @endif
+        @if($rutas->contains('dashboard'))
+            <a href="{{ route('dashboard') }}" wire:navigate @if(request()->routeIs('dashboard')) aria-current="page" @endif>
+                <flux:icon name="home" />
+                <span>Inicio</span>
+            </a>
+        @endif
 
         @if($rutaAtajo)
             @php([$nombre, $icono, $activas] = $atajos[$rutaAtajo])

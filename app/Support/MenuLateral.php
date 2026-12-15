@@ -12,6 +12,12 @@ use Illuminate\Support\Facades\Route;
 
 final class MenuLateral
 {
+    public const DISPOSITIVOS = [
+        'ambos' => 'Teléfono y escritorio',
+        'movil' => 'Solo teléfono',
+        'escritorio' => 'Solo escritorio',
+    ];
+
     public function destinos(?Collection $perfiles = null): array
     {
         $destinos = [];
@@ -75,6 +81,7 @@ final class MenuLateral
                 'grupo' => $opcion['grupo'],
                 'roles' => $this->valoresRoles($opcion['roles']),
                 'visible' => true,
+                'dispositivo' => $opcion['dispositivo'] ?? 'ambos',
                 'todosLosPerfiles' => $opcion['todosLosPerfiles'] ?? false,
             ];
         }
@@ -92,7 +99,7 @@ final class MenuLateral
             if ($configuracion['eliminada'] ?? false) {
                 unset($opciones[$clave]);
             } else {
-                $opciones[$clave] = $configuracion;
+                $opciones[$clave] = $configuracion + ['dispositivo' => 'ambos'];
             }
         }
 
@@ -146,6 +153,24 @@ final class MenuLateral
         }
 
         return array_filter($arbol, static fn (array $opcion): bool => ($opcion['ruta'] ?? null) !== null || $opcion['hijos'] !== []);
+    }
+
+    /** Filtra el árbol ya autorizado sin cambiar el acceso a las rutas. */
+    public function paraDispositivo(array $arbol, string $dispositivo): array
+    {
+        $incluir = static fn (array $opcion): bool => in_array($opcion['dispositivo'] ?? 'ambos', ['ambos', $dispositivo], true);
+        $entradas = [];
+        foreach (array_filter($arbol, $incluir) as $clave => $entrada) {
+            if ($entrada['ruta'] === null) {
+                $entrada['hijos'] = array_filter($entrada['hijos'], $incluir);
+                if ($entrada['hijos'] === []) {
+                    continue;
+                }
+            }
+            $entradas[$clave] = $entrada;
+        }
+
+        return $entradas;
     }
 
     private function valoresRoles(array $roles): array

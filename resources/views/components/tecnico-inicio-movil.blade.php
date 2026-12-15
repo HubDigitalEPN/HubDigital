@@ -1,6 +1,7 @@
 @php
     $rol = auth()->user()->rolActivo();
-    $menu = app(\App\Support\MenuLateral::class)->visiblePara($rol);
+    $navegacion = app(\App\Support\MenuLateral::class);
+    $menu = $navegacion->paraDispositivo($navegacion->visiblePara($rol), 'movil');
     $rutas = collect($menu)->flatMap(fn ($entrada) => $entrada['ruta'] !== null
         ? [$entrada['ruta']]
         : array_column($entrada['hijos'], 'ruta'));
@@ -14,7 +15,7 @@
             <span>
                 <strong>Recepción física</strong>
                 @if(app(\App\Support\AccesoMenu::class)->permite('prestamos.receptor.depositos', 'recibir'))
-                    <small>Escanea un QR para recibir un lote</small>
+                    <small>Escanea el QR para verificar el lote</small>
                 @endif
             </span>
             <flux:icon name="chevron-right" class="size-5" />

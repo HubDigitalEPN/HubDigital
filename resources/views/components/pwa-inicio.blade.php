@@ -1,6 +1,6 @@
 @props(['portal' => false])
 
-<aside x-data="hubInicioPwa(@js(hash('sha256', (string) auth()->id())))" x-cloak x-show="oferta"
+<aside x-data="hubInicioPwa(@js(['cuenta' => hash('sha256', (string) auth()->id()), 'sesion' => hash('sha256', session()->getId())]))" x-cloak x-show="oferta"
     x-on:hub-pwa-status.window="if (!ocupada && $event.detail.status === 'enabled') consultar($event.detail)"
     aria-label="Avisos de HubDigital" data-hub-pwa-inicio
     @class(['fixed inset-x-3 z-[55] mx-auto max-w-sm rounded-2xl border border-border bg-surface p-3 text-text-primary shadow-lg',
@@ -13,7 +13,7 @@
     <div class="mt-2 flex flex-wrap items-center gap-x-2">
         <button x-show="oferta === 'avisos' && estado !== 'denied'" type="button"
             class="min-h-11 rounded-lg bg-science-blue px-3 text-sm font-semibold text-white disabled:opacity-60"
-            x-bind:disabled="ocupada" x-on:click="activar()"
+            x-bind:disabled="ocupada" x-bind:aria-busy="ocupada" x-on:click="activar()"
             x-text="ocupada ? 'Activando…' : 'Activar avisos'"></button>
         <div x-show="oferta === 'instalar'"><x-pwa-guia-iphone /></div>
         <button type="button" class="min-h-11 rounded-lg px-3 text-sm font-semibold" x-bind:disabled="ocupada"

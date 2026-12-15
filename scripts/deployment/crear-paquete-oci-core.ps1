@@ -1333,8 +1333,8 @@ Ya dentro de PROD, ejecute:
 cd /home/ubuntu/TEMP-BORRAR/$identificadorPaquete
 bash ./$nombreScriptProduccion
 Continue con el PASO PROD 3 de la seccion PRODUCCION al final de este manual.
-El asistente conserva la configuracion y los datos propios de PROD y crea sus
-respaldos; nunca use el asistente DEV ni su archivo de entorno en PROD.
+El asistente usa la configuracion y los datos propios de PROD. Conserva solo la
+version activa y la anterior. No use el asistente DEV ni su entorno en PROD.
 
 Si falla solamente la copia LD/LP, conserve la carpeta temporal local y use
 el comando de reintento que imprime crear-paquete-oci. No vuelva a ejecutar

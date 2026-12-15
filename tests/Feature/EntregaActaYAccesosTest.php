@@ -70,7 +70,28 @@ test('recepción abre el QR de la pantalla, el QR del PDF y el código manual de
     }
 
     $this->get($urlLote)->assertRedirect($urlIngreso);
-    $this->get($urlIngreso)->assertOk()->assertSee($solicitud->codigo_qr);
+    $this->get($urlIngreso)->assertOk()->assertSee($solicitud->codigo_qr)
+        ->assertSee('QR verificado')->assertSee('Monitoreo de agua')->assertSee('Macroinvertebrados acuáticos')
+        ->assertSee('Morfoespecies')->assertSee('Datos del expediente')->assertSee('Finalizar')
+        ->assertDontSee('hub-pasos-recepcion')->assertDontSee('Recibir lote');
+    expect($solicitud->fresh()->recepcion_qr_en)->toBeNull();
+});
+
+test('recepción rechaza códigos ajenos y discrepancias de lote sin registrar entregas', function (): void {
+    [$dueno] = cuentasEntregaActa();
+    $solicitud = solicitudEntregaActa($dueno);
+    $this->actingAs($dueno)->withSession(['rol_activo' => RolUsuario::RECEPTOR->value]);
+    $externo = 'https://otro.example/prestamos/lote/'.$solicitud->codigo_qr;
+    $cruzado = url('/depositos/ingreso/'.Str::uuid().'/validar/'.$solicitud->codigo_qr);
+    $alterado = url(app(DocumentoIngresoDeposito::class)->urlQr($solicitud)).'0';
+    foreach ([$externo, '//otro.example/prestamos/lote/'.$solicitud->codigo_qr, $cruzado, $alterado, 'QR de otro sistema'] as $codigo) {
+        Livewire::test(BandejaRecepciones::class)
+            ->set('codigoQr', $codigo)
+            ->call('abrirPorCodigo')
+            ->assertHasErrors('codigoQr')
+            ->assertNoRedirect();
+    }
+    expect($solicitud->fresh()->recepcion_qr_en)->toBeNull();
 });
 
 test('la fecha alternativa, recepción parcial y reentrega conservan los eventos de un solo lote', function (): void {

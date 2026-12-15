@@ -13,7 +13,7 @@ fi
 
 archive="${1:-}"
 checksum_file="${2:-${archive}.sha256}"
-# El asistente PROD completa su estado y respaldo antes de encadenar la
+# El asistente PROD comprueba el estado de preparacion antes de encadenar la
 # activacion completa. Las invocaciones directas activan sin otro comando.
 defer_activation="${HUBDIGITAL_DEFER_ACTIVATION:-0}"
 [[ "$defer_activation" == 0 || "$defer_activation" == 1 ]] || { echo 'HUBDIGITAL_DEFER_ACTIVATION debe ser 0 o 1.' >&2; exit 64; }

@@ -990,6 +990,83 @@ select:focus[data-flux-control] {
     line-height: 1;
 }
 
+/* Mensajes de la interfaz y operaciones en curso en el teléfono. */
+dialog.hub-alerta-movil, dialog.hub-espera-movil {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    box-sizing: border-box;
+    width: min(21rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 1.5rem 1.25rem 1.25rem;
+    background: var(--hub-movil-superficie, var(--color-surface));
+    color: var(--hub-movil-tinta, var(--color-text-primary));
+    border: 1px solid var(--hub-movil-borde, var(--color-border));
+    border-radius: 1.25rem;
+    text-align: center;
+    box-shadow: 0 1.5rem 4rem rgb(4 21 45 / 24%);
+    overscroll-behavior: contain;
+    overflow: auto;
+}
+.hub-alerta-movil::backdrop, .hub-espera-movil::backdrop { background: rgb(8 23 43 / 54%); }
+body:has(.hub-alerta-movil:modal, .hub-espera-movil:modal) { overflow: hidden; }
+.hub-alerta-movil svg {
+    display: block;
+    margin: 0 auto .875rem;
+    width: 3.25rem;
+    height: 3.25rem;
+    padding: .7rem;
+    border-radius: 50%;
+    color: #1c519e;
+    background: #e7f0ff;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+}
+.hub-alerta-movil[data-variant="error"] svg { color: #b71f35; background: #ffe7eb; }
+.hub-alerta-movil[data-variant="warning"] svg { color: #925000; background: #fff0cf; }
+.hub-alerta-movil[data-variant="success"] svg { color: #086348; background: #dcf6eb; }
+.hub-alerta-movil h2 { font-weight: 700; font-size: 1.125rem; line-height: 1.3; }
+.hub-alerta-movil p { margin-top: .5rem; font-size: .9375rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.hub-alerta-movil__cerrar {
+    position: absolute;
+    top: .375rem;
+    right: .375rem;
+    width: 44px;
+    height: 44px;
+    font-size: 1.75rem;
+    line-height: 1;
+    border-radius: 50%;
+    cursor: pointer;
+}
+.hub-alerta-movil__accion {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 1rem;
+    padding: .5rem .875rem;
+    font-weight: 600;
+    border-radius: .75rem;
+    background: #174a9a;
+    color: #fff;
+}
+.hub-alerta-movil button:focus-visible { outline: 2px solid var(--hub-movil-enlace, #3289cf); }
+dialog.hub-espera-movil { width: min(15rem, 82vw); font-size: .9375rem; font-weight: 600; }
+.hub-espera-movil::before {
+    display: block;
+    content: '';
+    width: 2rem;
+    height: 2rem;
+    margin: 0 auto .875rem;
+    border-radius: 50%;
+    border: 3px solid var(--hub-movil-borde, #dae5f6);
+    border-top-color: var(--hub-movil-enlace, #174a9a);
+    animation: hub-giro-espera .8s linear infinite;
+}
+@keyframes hub-giro-espera { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hub-espera-movil::before { animation: none; } }
+
 /* Cuenta y preferencias: superficies editoriales compactas, sin tarjetas
    decorativas ni badges ajenos a la jerarquia de la informacion. */
 .hub-account-menu {

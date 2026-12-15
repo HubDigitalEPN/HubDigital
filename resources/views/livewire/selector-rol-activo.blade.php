@@ -1,4 +1,4 @@
-<div class="grid gap-3">
+<div class="grid gap-3" data-hub-roles>
     @foreach ($roles as $rol)
         <button type="button" wire:click="cambiar('{{ $rol->value }}')"
             class="flex min-h-14 items-center justify-between rounded-lg border border-border bg-surface px-4 text-left text-sm text-text-primary transition hover:border-bio-green hover:bg-bg-main"

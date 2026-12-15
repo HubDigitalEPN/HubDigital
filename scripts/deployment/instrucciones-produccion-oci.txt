@@ -5,7 +5,7 @@ Paquete: __PACKAGE_ID__
 Commit esperado: __GIT_COMMIT__
 VM PROD: ubuntu@150.136.219.112
 Clave de Cloud Shell: ~/equiframe/LP.key
-Respaldo y registros: /var/backups/hubdigital/deploy-__PACKAGE_ID__-prod
+Estado temporal mientras se ejecuta el despliegue en /var/lib/hubdigital/migration/operacion-__PACKAGE_ID__-prod
 
 Use solo estos DOS archivos de este mismo paquete:
   __SOURCE_ARCHIVE__
@@ -62,12 +62,13 @@ Ya DENTRO DE PROD, ejecute:
 cd /tmp
 bash ./__PROD_SCRIPT__
 
-PASO PROD 2 - ESPERAR EL CANDIDATO Y EL RESPALDO
+PASO PROD 2 - ESPERAR EL CANDIDATO
 ---------------------------------------------
 El comando ejecutado en la VM en el paso anterior comprueba el entorno de
 labinvepn.org. Conserva la configuracion, la base y los datos propios de PROD.
-Crea y verifica un respaldo de codigo, entorno, PostgreSQL y servicios; reutiliza
-un respaldo completo existente de este paquete sin borrarlo.
+Durante la operacion solo registra la ruta de la version previa y el estado
+del programador. Usa el paquete recibido sin guardar copias de codigo, entorno
+ni base de datos por despliegue.
 Construye el candidato Linux con los scripts oficiales del bundle y comprueba
 su identidad. Esta etapa aun no aplica migraciones ni cambia current.
 
@@ -83,15 +84,15 @@ Copie el comando que imprime el asistente bajo:
   COPIE Y PEGUE EN ESTA VM (CON MIGRACIONES)
 
 Para este paquete, DENTRO DE PROD, es:
-sudo bash /var/backups/hubdigital/deploy-__PACKAGE_ID__-prod/operar-produccion.sh preparar
+sudo bash /var/lib/hubdigital/migration/operacion-__PACKAGE_ID__-prod/operar-produccion.sh preparar
 
-Este comando entra en mantenimiento, detiene escritores y toma un respaldo
-fresco antes de aplicar las migraciones pendientes con APPLY_MIGRATIONS=1.
+Este comando entra en mantenimiento, detiene escritores y aplica las migraciones
+pendientes con APPLY_MIGRATIONS=1. Recuperar la version anterior del codigo
+no revierte los cambios en la base de datos.
 Valida la preparacion y comprueba el estado aprobado. Si todo es correcto,
 encadena automaticamente la activacion de ESA MISMA release.
 No ejecute una segunda orden activar ni un paso adicional de completar.
-Si falla una comprobacion, se detiene; conserve la salida, los temporales y los
-respaldos. No cambie current ni fuerce permisos para saltarse la comprobacion.
+Si falla una comprobacion, se detiene. Conserve la salida y los temporales. No cambie current ni fuerce permisos para saltarse la comprobacion.
 
 PASO PROD 4 - COMPROBACION FINAL AUTOMATICA
 -----------------------------------------
@@ -115,15 +116,13 @@ LIMPIEZA SEGUN LA RUTA ELEGIDA
 ----------------------------
 - LP: despues de la aceptacion final se eliminan los dos archivos transferidos
   y /home/ubuntu/TEMP-BORRAR/__PACKAGE_ID__. Se elimina tambien TEMP-BORRAR si
-  queda vacia; se conservan otros paquetes pendientes y todos los respaldos.
+  queda vacia. Los otros paquetes pendientes se conservan.
   Si falla una etapa previa, no se eliminan estos temporales.
-- W: las copias de Cloud Shell ya se retiraron al completar scp. Solo DESPUES de
-  PRODUCCION_COMPLETA_OK, dentro de PROD puede retirar estas dos copias de /tmp:
-  rm -f -- /tmp/__SOURCE_ARCHIVE__ /tmp/__PROD_SCRIPT__
-  No borre /tmp completo ni /var/backups/hubdigital.
+- W: las copias de Cloud Shell se retiran al completar scp. Tras la aceptacion
+  de PROD, el asistente comprueba y retira los dos archivos originales de /tmp.
+- En ambos casos el asistente retira los temporales de la operacion aceptada.
 - Las claves ~/equiframe/LD.key y ~/equiframe/LP.key se conservan siempre.
-- La release activa, la anterior valida y los respaldos no son temporales de
-  transferencia. No los borre al limpiar TEMP-BORRAR.
+- Las dos versiones que quedan instaladas son la activa y la anterior valida.
 - Si aparece una advertencia de limpieza despues del exito, la release ya esta
   activa: revise solo esa limpieza, sin volver a preparar, activar ni empaquetar.
 
@@ -134,8 +133,8 @@ de reintento de transferencia mostrado por crear-paquete-oci. Usa la carpeta
 temporal conservada y no repite pruebas, commit, push ni empaquetado.
 
 Ante un fallo dentro de PROD, conserve la salida y revise la etapa y sus logs:
-  /var/backups/hubdigital/deploy-__PACKAGE_ID__-prod/staging.log
-  /var/backups/hubdigital/deploy-__PACKAGE_ID__-prod/preparar.log
+  /var/lib/hubdigital/migration/operacion-__PACKAGE_ID__-prod/staging.log
+  /var/lib/hubdigital/migration/operacion-__PACKAGE_ID__-prod/preparar.log
   /var/log/nginx/error.log
   /var/log/php8.4-fpm.log
 No repita staging si el candidato ya existe ni vuelva a ejecutar preparar si
@@ -143,9 +142,8 @@ la release ya quedo activa. No restaure ni borre la base para reintentar.
 
 Solo para el fallo de permisos "Could not open input file: artisan" reconocido
 por el asistente, utilice la copia operativa conservada dentro de PROD:
-sudo bash /var/backups/hubdigital/deploy-__PACKAGE_ID__-prod/operar-produccion.sh reanudar
-Este modo exige sus comprobaciones especificas y conserva los respaldos y los
-datos. No es un reintento generico para otros errores.
+sudo bash /var/lib/hubdigital/migration/operacion-__PACKAGE_ID__-prod/operar-produccion.sh reanudar
+Este modo exige sus comprobaciones especificas y conserva los datos. No es un reintento generico para otros errores.
 
 Use siempre los archivos generados juntos por crear-paquete-oci. No sustituya
 el asistente por uno de otro paquete ni modifique el bundle, sus manifiestos o

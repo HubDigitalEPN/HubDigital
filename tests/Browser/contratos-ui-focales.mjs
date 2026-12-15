@@ -971,7 +971,7 @@ export async function comprobarUIFocal(caso) {
         const raiz=q('[data-contenido-recepcion]');
         await Livewire.find(raiz.getAttribute('wire:id')).$refresh();
         checks.pendiente=discrepancia()?.textContent.includes('El contenido está pendiente de validación.');
-        if(innerWidth<=767) checks.pasoMovil=q('.hub-pasos-recepcion [aria-current="step"]')?.textContent.trim()==='Validar';
+        if(innerWidth<=767) checks.pasoMovil=!q('.hub-pasos-recepcion') && !!q('[data-contenido-recepcion] h1')?.getClientRects().length;
         checks.discrepanciaGuardada=discrepancia()?.textContent.includes(texto);
         respuesta('si').click();
         await wait(()=>respuesta('si')?.getAttribute('aria-checked')==='true' && guardar()?.textContent.trim()==='Guardar registro validado' && guardar().disabled===false);
@@ -1016,7 +1016,11 @@ export async function comprobarUIFocal(caso) {
             [...dialogo.querySelectorAll('button')].find(boton=>boton.textContent.trim()==='Cancelar').click();
             await wait(()=>!q('dialog[open]'));
         };
-        let dialogo=await elegirPasante(await abrirEdicion('especimenes'));
+        let dialogo=await abrirEdicion('especimenes');
+        const dispositivos=dialogo.querySelector('select[data-menu-dispositivo], [data-menu-dispositivo] select');
+        checks.dispositivos=!!dispositivos?.getClientRects().length
+            && [...dispositivos.options].map(o=>o.textContent.trim()).join('|')==='Teléfono y escritorio|Solo teléfono|Solo escritorio';
+        dialogo=await elegirPasante(dialogo);
         checks.consulta=dialogo.textContent.includes('Consultar especímenes');
         checks.edicion=dialogo.textContent.includes('Crear especímenes') && dialogo.textContent.includes('Editar especímenes');
         await cancelar(dialogo);
@@ -1067,24 +1071,18 @@ export async function comprobarUIFocal(caso) {
         checks.pwa=!!q('link[rel="manifest"]')&&window.isSecureContext;
         checks.movil=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
         if (innerWidth<=767) {
-            const abrir=pantalla.querySelector('[aria-controls="hub-recibir-lote"]');
-            const hoja=q('#hub-recibir-lote');
-            const detalles=pantalla.querySelector('details.hub-recepcion-detalle');
-            const alAlcance=(e,limite=innerHeight)=>{
-                const r=e.getBoundingClientRect();
-                return r.width>0&&r.height>=44&&r.top>=0&&r.bottom<=limite&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
-            };
-            checks.movil&&=!!detalles&&!detalles.open&&!hoja.open&&alAlcance(abrir,q('.hub-navegacion-movil').getBoundingClientRect().top)
-                && q('.hub-pasos-recepcion [aria-current="step"]')?.textContent.trim()==='Recibir';
-            abrir.focus();
-            abrir.click();
-            await wait(()=>hoja.matches(':modal'));
-            const frascos=aceptar.querySelector('[wire\\:model="frascosRecibidos"]');
-            checks.movil&&=alAlcance(frascos)&&alAlcance(aceptar.querySelector('button[type="submit"]'))
-                && parseFloat(getComputedStyle(frascos).fontSize)>=16;
-            hoja.querySelector('.hub-hoja-movil__cerrar').click();
-            await wait(()=>!hoja.open);
-            checks.movil&&=document.activeElement===abrir;
+            const detalles=pantalla.querySelector('details.hub-qr-expediente');
+            const resultado=pantalla.querySelector('.hub-qr-resultado');
+            const fin=pantalla.querySelector('.hub-qr-finalizar');
+            const area=fin.getBoundingClientRect();
+            checks.movil&&=!!detalles&&!detalles.open&&!!resultado?.getClientRects().length
+                && resultado.innerText.includes('QR verificado') && resultado.innerText.includes('LOTE-')
+                && ['Lotes','Individuos','Morfoespecies','Frascos previstos'].every(t=>resultado.innerText.includes(t))
+                && !q('.hub-pasos-recepcion')&&!aceptar.getClientRects().length
+                && !pantalla.querySelector('[aria-controls="hub-recibir-lote"]')
+                && fin.pathname==='/dashboard'&&area.height>=44&&area.top>=0
+                && area.bottom<=q('.hub-navegacion-movil').getBoundingClientRect().top
+                && fin.contains(document.elementFromPoint(area.left+area.width/2,area.top+area.height/2));
             detalles?.querySelector('summary')?.click();
             checks.movil&&=!!detalles?.open;
             detalles?.querySelector('summary')?.click();
@@ -1120,6 +1118,10 @@ export async function comprobarUIFocal(caso) {
             return (Math.max(...niveles)+.05)/(Math.min(...niveles)+.05)>=4.5;
         };
         const cuenta=all('.hub-navegacion-movil button').find(b=>b.innerText.trim()==='Cuenta');
+        const marca=q('.hub-marca-app');
+        checks.identidad=marca.tagName==='DIV'&&!marca.closest('a')&&/^Hola .+ - Técnico$/.test(marca.querySelector('small').innerText);
+        checks.portal=[...nav.children].map(e=>e.innerText.trim()).join('|')==='Portal|Inicio|Recepción|Menú|Cuenta'
+            && nav.firstElementChild.pathname==='/'&&[...nav.children].every(b=>b.offsetWidth>=44&&b.offsetHeight>=44&&b.scrollWidth<=b.clientWidth+1);
         checks.marco=q('.hub-marca-app').getClientRects().length>0&&nav.getClientRects().length>0
             && nav.querySelector('[aria-current="page"]').innerText.trim()==='Inicio'
             && parseFloat(getComputedStyle(q('[data-flux-main]')).paddingBottom)>=nav.getBoundingClientRect().height;
@@ -1131,6 +1133,16 @@ export async function comprobarUIFocal(caso) {
         checks.avisos=area.bottom<=nav.getBoundingClientRect().top&&area.height<=innerHeight*.28+1
             && bandeja.scrollHeight>bandeja.clientHeight&&area.top>q('.hub-inicio-movil__principal').getBoundingClientRect().bottom;
         avisos.forEach(aviso=>aviso.querySelector('.hub-in-app-toast__close').click());
+        checks.alertas=true;
+        for(const variant of ['error','warning']) {
+            const alerta=window.hubNotify({variant, message:'Comprobación local de la presentación del aviso.'});
+            await frame();
+            const caja=alerta.getBoundingClientRect(),x=alerta.querySelector('.hub-alerta-movil__cerrar');
+            checks.alertas&&=alerta.matches('dialog:modal')&&alerta.dataset.variant===variant
+                && !!alerta.querySelector('svg')&&!!x&&Math.abs(caja.top+caja.height/2-innerHeight/2)<3&&caja.right<=innerWidth;
+            x.click();
+            await wait(()=>!alerta.isConnected);
+        }
         q('.hub-app-campana button[aria-label="Notificaciones"]').click();
         const panelAvisos=q('#hub-avisos-panel');
         await wait(()=>panelAvisos.open);
@@ -1152,7 +1164,9 @@ export async function comprobarUIFocal(caso) {
         checks.cuenta&&=innerWidth===anchoCuenta&&window.visualViewport?.scale===escalaCuenta&&dialogo.scrollWidth<=dialogo.clientWidth+1;
         dialogo.querySelector('[aria-label="Volver a Cuenta"]').click();
         await wait(()=>roles.getClientRects().length);
-        const cerrar=dialogo.querySelector('[aria-label="Cerrar configuración de cuenta"]');
+        const cerrar=[...dialogo.querySelectorAll('[data-flux-modal-close] button')].find(b=>b.getClientRects().length);
+        checks.cuenta&&=!dialogo.querySelector('.hub-hoja-movil__cerrar')&&!!cerrar?.getClientRects().length
+            && cerrar.getBoundingClientRect().top<dialogo.getBoundingClientRect().top+65;
         if(!cerrar)throw Error('No aparece el botón para cerrar la configuración de cuenta.');
         cerrar.click();
         await wait(()=>!dialogo.open);
@@ -1188,16 +1202,12 @@ export async function comprobarUIFocal(caso) {
         checks.recepcion=!escaner.disabled&&escaner.innerText.trim()==='Escanear QR'
             && escaner.getBoundingClientRect().bottom<q('.hub-navegacion-movil').getBoundingClientRect().top
             && !codigo.getClientRects().length&&!listado.getClientRects().length
-            && q('.hub-pasos-recepcion [aria-current="step"]')?.textContent.trim()==='Escanear'
+            && !q('.hub-pasos-recepcion')&&!manual&&!q('[aria-controls="recepcion-listado"]')
+            && !!q('.hub-qr-portada')?.getClientRects().length
             && q('.hub-navegacion-movil [aria-current="page"]').innerText.trim()==='Recepción'&&!q('#hub-menu-movil').open;
-        manual.click();
-        await wait(()=>codigo.getClientRects().length);
-        checks.recepcion&&=escaner.getBoundingClientRect().bottom<codigo.getBoundingClientRect().top
-            && parseFloat(getComputedStyle(codigo).fontSize)>=16;
-        manual.click();
-        await wait(()=>!codigo.getClientRects().length);
-        q('[aria-controls="recepcion-listado"]').click();
-        await wait(()=>listado.getClientRects().length);
+        checks.recepcion&&=!!q('#recepcion-codigo-manual') && !!listado
+            && !q('#recepcion-codigo-manual').getClientRects().length
+            && ![...q('.hub-recepcion').querySelectorAll('button')].some(b=>b.getClientRects().length&&/Ingresar código|Ver lotes/.test(b.innerText));
         checks.ajuste=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
         metrics={ancho:innerWidth,alto:innerHeight};
     } else if(caso==='acta_editable') {
