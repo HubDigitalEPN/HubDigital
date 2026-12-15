@@ -11,7 +11,9 @@ const enMemoria = new Set();
 const entregasPorComponente = new Map();
 
 function emitStatus(status, message) {
-    window.dispatchEvent(new CustomEvent('hub-pwa-status', { detail: { status, message } }));
+    const detail = { status, message };
+    window.dispatchEvent(new CustomEvent('hub-pwa-status', { detail }));
+    return detail;
 }
 
 async function registration() {
@@ -160,42 +162,50 @@ function navigateToNotification(url) {
     window.location.assign(url);
 }
 
-async function status() {
-    if (!('Notification' in window) || !('PushManager' in window) || !window.isSecureContext) {
-        const instalaEnInicio = 'standalone' in navigator && navigator.standalone === false;
-        emitStatus(instalaEnInicio ? 'install-required' : 'unsupported', instalaEnInicio
-            ? 'Añade HubDigital a Inicio para activar los avisos.' : 'Avisos del dispositivo no disponibles.');
-        return;
+function estadoSinPush() {
+    if (window.hubPwaInstall?.guiaIphone || navigator.standalone === false && !window.hubPwaInstall?.enApp) {
+        return emitStatus('install-required', 'Añade HubDigital a Inicio para activar los avisos.');
     }
-    const serviceWorker = await registration();
-    const subscription = await serviceWorker?.pushManager.getSubscription();
-    const activa = subscription && Notification.permission === 'granted';
-    emitStatus(activa ? 'enabled' : Notification.permission === 'denied' ? 'denied' : 'disabled', activa
-        ? 'Avisos activos en este dispositivo.' : Notification.permission === 'denied'
-            ? 'Las notificaciones están bloqueadas. Permítelas en la configuración de este sitio en el navegador.' : null);
+    if (!window.isSecureContext || !window.Notification || !window.PushManager || !navigator.serviceWorker) {
+        return emitStatus('unsupported', 'Los avisos requieren HTTPS y un navegador compatible.');
+    }
+    return null;
+}
+
+async function status() {
+    const noDisponible = estadoSinPush();
+    if (noDisponible) return noDisponible;
+    if (Notification.permission === 'default') return emitStatus('disabled');
+    if (Notification.permission === 'denied') {
+        return emitStatus('denied', 'Permite los avisos de HubDigital en los ajustes del dispositivo.');
+    }
+
+    try {
+        const serviceWorker = await registration();
+        const subscription = await serviceWorker?.pushManager.getSubscription();
+        return subscription ? emitStatus('enabled', 'Avisos activos en este dispositivo.') : emitStatus('disabled');
+    } catch { return emitStatus('error', 'No fue posible consultar el estado de los avisos.'); }
 }
 
 async function enable() {
     try {
-        if (!('Notification' in window) || !('PushManager' in window) || !window.isSecureContext) {
-            emitStatus('unsupported', 'Los avisos requieren HTTPS y un navegador compatible.');
-            return;
-        }
-        if (await Notification.requestPermission() !== 'granted') {
-            emitStatus('denied', 'El navegador no autorizó las notificaciones.');
-            return;
+        const noDisponible = estadoSinPush();
+        if (noDisponible) return noDisponible;
+        const permiso = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+        if (permiso !== 'granted') {
+            return permiso === 'denied'
+                ? emitStatus('denied', 'Permite los avisos de HubDigital en los ajustes del dispositivo.')
+                : emitStatus('disabled');
         }
         const configuration = await jsonRequest(CONFIG_URL);
         if (!configuration.enabled || !configuration.publicKey) {
-            emitStatus('unavailable', 'Push pendiente de configuración en este ambiente.');
-            return;
+            return emitStatus('unavailable', 'Los avisos del dispositivo aún no están disponibles.');
         }
         const serviceWorker = await registration();
         let subscription = await serviceWorker.pushManager.getSubscription();
         if (!subscription) subscription = await serviceWorker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(configuration.publicKey) });
         const payload = subscription.toJSON();
         await jsonRequest(SUBSCRIPTIONS_URL, { method: 'POST', body: JSON.stringify({ endpoint: subscription.endpoint, keys: payload.keys, contentEncoding: PushManager.supportedContentEncodings?.[0] ?? 'aes128gcm' }) });
-        emitStatus('enabled', 'Notificaciones activadas correctamente en este dispositivo.');
         if (!esDispositivoMovil()) {
             showNotification({
                 title: 'Notificaciones activadas',
@@ -203,7 +213,8 @@ async function enable() {
                 variant: 'success',
             });
         }
-    } catch { emitStatus('error', 'No fue posible activar los avisos. Inténtalo nuevamente.'); }
+        return emitStatus('enabled', 'Notificaciones activadas correctamente en este dispositivo.');
+    } catch { return emitStatus('error', 'No fue posible activar los avisos. Inténtalo nuevamente.'); }
 }
 
 async function disable() {
@@ -264,7 +275,7 @@ function observe() {
 }
 
 window.hubPwaNotifications = { enable, disable, status };
-document.addEventListener('DOMContentLoaded', () => { observe(); status().catch(() => emitStatus('error', 'No fue posible consultar el estado de los avisos.')); }, { once: true });
+document.addEventListener('DOMContentLoaded', () => { observe(); void status(); }, { once: true });
 document.addEventListener('livewire:navigated', observe);
 navigator.serviceWorker?.addEventListener('message', (event) => {
     if (event.data?.type !== 'hubdigital-push-pendiente') return;

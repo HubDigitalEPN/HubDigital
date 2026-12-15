@@ -64,6 +64,11 @@ test('todos los eventos de campana incluyen correo y push con mensajes discretos
             ->and($push['body'])->not->toContain('MOTIVO PRIVADO')
             ->and($push['actions'] ?? [])->toBe([])
             ->and($push['data']['url'])->toBe($aviso->toArray($usuario)['url'])
+            ->and($push['web_push'])->toBe(8030)
+            ->and($push['notification']['title'])->toBe($push['title'])
+            ->and($push['notification']['body'])->toBe($push['body'])
+            ->and($push['notification']['tag'])->toBe($push['tag'])
+            ->and($push['notification']['navigate'])->toStartWith(url('/').'/')
             ->and($aviso->toMail($usuario))->toBeInstanceOf(\Illuminate\Notifications\Messages\MailMessage::class);
         expect($aviso->via(destinatarioCampana(false)))->toContain('mail', 'database')->not->toContain(WebPushChannel::class);
     }

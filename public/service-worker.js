@@ -6,7 +6,7 @@ function readPushPayload(data) {
     if (!data) return {};
 
     try {
-        return data.json();
+        return data.json() ?? {};
     } catch {
         return { body: data.text() };
     }
@@ -31,14 +31,7 @@ self.addEventListener('activate', (event) => event.waitUntil(
 self.addEventListener('push', (event) => {
     const payload = readPushPayload(event.data);
     const notificationId = payload.notificationId ?? payload.data?.notificationId ?? payload.id ?? null;
-    event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
-        // La campana conserva el aviso durable y el sistema muestra el push
-        // nativo tanto dentro como fuera del portal.
-        const clienteActivo = windows.find((client) => client.focused
-            && client.visibilityState === 'visible'
-            && new URL(client.url).origin === self.location.origin
-            && /^\/(curador|prestamos|dashboard|depositos\/ingreso)(?:\/|$)/.test(new URL(client.url).pathname));
-
+    event.waitUntil((async () => {
         let nativa = false;
         try {
             await self.registration.showNotification(payload.title ?? 'HubDigital', {
@@ -52,9 +45,15 @@ self.addEventListener('push', (event) => {
             });
             nativa = true;
         } finally {
+            // Mostrar primero el aviso del sistema, incluso si el dispositivo no expone ventanas activas.
+            const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+            const clienteActivo = windows.find((client) => client.focused
+                && client.visibilityState === 'visible'
+                && new URL(client.url).origin === self.location.origin
+                && /^\/(curador|prestamos|dashboard|depositos\/ingreso)(?:\/|$)/.test(new URL(client.url).pathname));
             clienteActivo?.postMessage({ type: 'hubdigital-push-pendiente', notificationId, nativa });
         }
-    }));
+    })());
 });
 
 self.addEventListener('notificationclick', (event) => {

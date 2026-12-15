@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {crearInstaladorPwa} from '../../resources/js/pwa-install.js';
+import {crearInicioPwa} from '../../resources/js/pwa-inicio.js';
 
 function navegador(instalada = false) {
     const listeners = new Map();
@@ -67,6 +68,54 @@ test('un fallo del instalador nativo no se anuncia como instalación completada'
     oferta(entorno, () => {throw new Error('rechazado');});
     assert.match(await instalador.instalar(), /no pudo abrir/);
     assert.equal(instalador.instalada, false); assert.equal(instalador.disponible, false);
+});
+
+test('la guía es para iPhone en el navegador y la instalación directa es para teléfonos Android', () => {
+    const iphone = navegador();
+    iphone.navigator = {standalone: false, platform: 'iPhone'};
+    const acceso = crearInstaladorPwa(iphone);
+    assert.equal(acceso.guiaIphone, true);
+    assert.equal(acceso.telefonoAndroid, false);
+    iphone.navigator.standalone = true;
+    assert.equal(acceso.enApp, true);
+    assert.equal(acceso.guiaIphone, false);
+
+    const android = navegador();
+    android.navigator = {userAgentData: {platform: 'Android', mobile: true}};
+    assert.equal(crearInstaladorPwa(android).telefonoAndroid, true);
+    assert.equal(crearInstaladorPwa(android).guiaIphone, false);
+    android.navigator = {userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/142.0 Mobile Safari/537.36',
+        userAgentData: {platform: 'Windows', mobile: false}};
+    assert.equal(crearInstaladorPwa(android).telefonoAndroid, true);
+    assert.equal(crearInstaladorPwa(navegador()).telefonoAndroid, false);
+});
+
+test('al entrar el móvil ofrece avisos una vez y espera un toque para activarlos', async () => {
+    const guardado = new Map();
+    const entorno = navegador(true);
+    entorno.localStorage = {getItem: key => guardado.get(key), setItem: (key, value) => guardado.set(key, value)};
+    let estado = 'disabled', solicitudes = 0;
+    entorno.hubPwaNotifications = {
+        status: async () => ({status: estado}),
+        enable: async () => { solicitudes++; estado = 'enabled'; return {status: estado}; },
+    };
+    const inicio = crearInicioPwa('primera', entorno);
+    await inicio.init();
+    assert.equal(inicio.oferta, 'avisos');
+    assert.equal(solicitudes, 0);
+    inicio.omitir();
+    const regreso = crearInicioPwa('primera', entorno);
+    await regreso.init();
+    assert.equal(regreso.oferta, '');
+
+    const otraCuenta = crearInicioPwa('segunda', entorno);
+    await otraCuenta.init();
+    assert.equal(otraCuenta.oferta, 'avisos');
+    await otraCuenta.activar();
+    assert.equal(solicitudes, 1);
+    assert.equal(otraCuenta.oferta, '');
+    await otraCuenta.init();
+    assert.equal(otraCuenta.oferta, '');
 });
 
 function notificaciones(guardar, { movil = false, sistema = false, existente = false } = {}) {
@@ -143,7 +192,11 @@ test('web push presenta el aviso nativo antes de informar a la bandeja activa', 
             assert.equal(mostradas.length, 1);
             mensajes.push(mensaje);
         }}] : [];
-        const clientes = {async matchAll() {return ventanas;}};
+        const clientes = {async matchAll() {
+            assert.equal(mostradas.length, 1);
+            if (!url) throw new Error('No hay ventanas accesibles con la app cerrada');
+            return ventanas;
+        }};
         const self = {location: {origin: 'https://labinvepn.org'}, clients: clientes,
             addEventListener: (nombre, fn) => listeners[nombre] = fn,
             registration: {async showNotification(...datos) {mostradas.push(datos);}}};

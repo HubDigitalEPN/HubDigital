@@ -66,7 +66,13 @@
             <a href="{{ route('password.request') }}" wire:navigate class="hub-acceso-recuperar-movil">¿Olvidaste tu contraseña?</a>
         @endif
 
-        <p class="text-xs text-text-secondary">La contraseña debe escribirse manualmente en cada inicio de sesión.</p>
+        <template x-if="window.isSecureContext && window.hubPwaInstall?.enApp">
+            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-primary">
+                <input type="checkbox" name="mantener_sesion_app" value="1" class="size-4 accent-science-blue">
+                Mantener sesión en este dispositivo
+            </label>
+        </template>
+        <p x-show="!window.hubPwaInstall?.enApp" class="text-xs text-text-secondary">La contraseña debe escribirse manualmente en cada inicio de sesión.</p>
 
         <x-turnstile />
 

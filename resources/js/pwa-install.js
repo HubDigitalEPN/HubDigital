@@ -1,6 +1,10 @@
+function enModoApp(entorno) {
+    return Boolean(entorno.navigator.standalone || entorno.matchMedia?.('(display-mode: standalone)').matches);
+}
+
 export function crearInstaladorPwa(entorno) {
     const estado = entorno.hubPwaInstallState ??= {pendiente: null, instalada: false, escuchando: false, enProceso: false};
-    estado.instalada ||= Boolean(entorno.matchMedia?.('(display-mode: standalone)').matches || entorno.navigator.standalone);
+    estado.instalada ||= enModoApp(entorno);
     const actualizar = () => entorno.dispatchEvent(new entorno.Event('hub-pwa-install-state'));
     if (!estado.escuchando) {
         estado.escuchando = true;
@@ -14,6 +18,17 @@ export function crearInstaladorPwa(entorno) {
     }
     return {
         get instalada() { return estado.instalada; },
+        get enApp() { return enModoApp(entorno); },
+        get guiaIphone() {
+            const { navigator } = entorno;
+            return !enModoApp(entorno) && (navigator.platform === 'iPhone' || /iPhone/.test(navigator.userAgent ?? ''));
+        },
+        get telefonoAndroid() {
+            const { navigator } = entorno;
+            const ua = navigator.userAgent ?? '';
+            return (navigator.userAgentData?.platform === 'Android' && navigator.userAgentData.mobile)
+                || /Android.*Mobile/.test(ua);
+        },
         get disponible() { return !estado.instalada && !estado.enProceso && estado.pendiente !== null; },
         async instalar() {
             if (estado.instalada || estado.enProceso || !estado.pendiente) return '';

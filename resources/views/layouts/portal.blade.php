@@ -131,6 +131,17 @@
         </nav>
     </header>
 
+    @if(request()->routeIs('home'))
+        <div class="portal-container mx-auto flex w-full justify-end px-3">
+            <x-pwa-install-button />
+            <x-pwa-guia-iphone />
+        </div>
+    @endif
+
+    @if(auth()->user()?->hasVerifiedEmail() && !auth()->user()->must_change_password)
+        <x-pwa-inicio :portal="true" />
+    @endif
+
     @php($accesosPantalla = app(\App\Support\PermisosPantalla::class)->contexto())
     <main id="contenido-principal" class="flex-1" data-accesos-pantalla="{{ $accesosPantalla['ruta'] }}" data-accesos-modos="{{ $accesosPantalla['modos'] }}">
         {{ $slot }}

@@ -607,6 +607,14 @@ definitions.app_movil={
         'Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','public/css/sistema-movil.css'],
     checks:['marco','inicio','avisos','cuenta','menu','contraste','recepcion','ajuste'],
 };
+definitions.pwa_inicio={
+    sources:['resources/js/pwa-inicio.js','resources/js/pwa-notifications.js','resources/js/pwa-install.js',
+        'resources/js/app.js','resources/views/components/pwa-inicio.blade.php','resources/views/components/pwa-guia-iphone.blade.php',
+        'resources/views/components/pwa-install-button.blade.php','resources/views/layouts/app/sidebar.blade.php',
+        'resources/views/layouts/portal.blade.php'],
+    checks:['activacion','ajuste','omision'],
+};
+for(const file of definitions.pwa_inicio.sources.filter(file=>file.includes('/pwa-'))) (owner[file]??=[]).push('pwa_inicio');
 for(const [id,casos] of Object.entries({acceso_movil:['tests/Feature/Auth/AuthenticationTest.php'],
     app_movil:['tests/Feature/DashboardTest.php','tests/Feature/EntregaActaYAccesosTest.php']})){
     for(const file of definitions[id].sources){

@@ -64,7 +64,7 @@ trait CanalesCampana
             default => ['Actualización de trámite', 'Tienes una actualización en tu expediente. Entra a HubDigital para consultar el detalle.'],
         };
         $evento = (string) ($datos['eventoId'] ?? $this->id ?? ($tipo.'-'.($datos['solicitudId'] ?? 'aviso')));
-        return (new WebPushMessage)->title('HubDigital · '.TextosSistema::mensaje($titulo))->body(TextosSistema::mensaje($resumen))
+        return (new WebPushDeclarativo)->title('HubDigital · '.TextosSistema::mensaje($titulo))->body(TextosSistema::mensaje($resumen))
             ->icon('/images/hub-icon.png')->badge('/images/hub-icon.png')->tag($evento)
             ->data(['notificationId' => $evento, 'url' => $datos['url'] ?? route('dashboard')])
             ->options(['TTL' => (int) config('webpush.ttl', 604800), 'urgency' => ($datos['prioridad'] ?? '') === 'alta' ? 'high' : 'normal']);

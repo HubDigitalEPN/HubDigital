@@ -4,6 +4,7 @@ import './hub-acciones-moviles';
 import { crearLov } from './hubdigital-lov';
 import './pwa-notifications';
 import './pwa-install';
+import { crearInicioPwa } from './pwa-inicio';
 import './connectivity-status';
 import { portalSessionReady } from './portal-pwa';
 import './portal-theme';
@@ -20,6 +21,7 @@ bootAuthForms(Livewire);
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('hubEscanerIngreso', crearEscanerIngreso);
     window.Alpine.data('hubInspectorAccesos', crearInspectorAccesos);
+    window.Alpine.data('hubInicioPwa', crearInicioPwa);
 }, { once: true });
 iniciarPermisosPantalla();
 

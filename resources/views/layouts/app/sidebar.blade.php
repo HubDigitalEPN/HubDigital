@@ -204,6 +204,9 @@
         @auth
             <x-app-mobile-navigation :entradas="$entradasMenu" :rutas="$rutasMenu" />
             <x-account-settings-modal />
+            @if(auth()->user()->hasVerifiedEmail() && !auth()->user()->must_change_password)
+                <x-pwa-inicio />
+            @endif
         @endauth
 
         @fluxScripts

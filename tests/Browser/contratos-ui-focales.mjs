@@ -1267,6 +1267,26 @@ export async function comprobarUIFocal(caso) {
             checks.firma&&=document.activeElement===certificado;
         }
         metrics={ancho:innerWidth,alto:innerHeight};
+    } else if(caso==='pwa_inicio') {
+        const raiz=()=>q('[data-hub-pwa-inicio]');
+        await wait(()=>raiz()?.getClientRects().length);
+        const aviso=raiz(), caja=aviso.getBoundingClientRect();
+        const botones=[...aviso.querySelectorAll('button')].filter(b=>b.getClientRects().length);
+        checks.activacion=botones.some(b=>b.textContent.trim()==='Activar avisos') && Notification.permission==='default';
+        checks.ajuste=caja.left>=0 && caja.right<=innerWidth+1 && caja.top>=0 && caja.bottom<=innerHeight+1;
+        const anterior=new Map(Object.keys(localStorage).filter(k=>k.startsWith('hubdigital:pwa-inicio:')).map(k=>[k,localStorage.getItem(k)]));
+        try {
+            botones.find(b=>b.textContent.trim()==='Ahora no').click();
+            await wait(()=>!raiz().getClientRects().length);
+            checks.omision=Object.keys(localStorage).some(k=>k.startsWith('hubdigital:pwa-inicio:')
+                && localStorage.getItem(k)!==anterior.get(k) && localStorage.getItem(k).split(',').includes('avisos'));
+        } finally {
+            for(const k of Object.keys(localStorage).filter(k=>k.startsWith('hubdigital:pwa-inicio:'))) {
+                if(anterior.has(k)) localStorage.setItem(k,anterior.get(k));
+                else localStorage.removeItem(k);
+            }
+        }
+        metrics={ancho:innerWidth,alto:innerHeight};
     } else throw Error('Contrato desconocido.');
     if(caso.startsWith('depositos_') || caso==='captura_dwc') checks.responsive=document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
     return {caso,checks,metrics};
