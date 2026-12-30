@@ -10,12 +10,15 @@
         default                                                          => 'ghost',
     };
 
-    $leftBorder = fn(string $estado) => match($estado) {
-        EstadoSolicitudDeposito::PendienteDeRevisionPorCuraduria->value => 'border-l-science-blue',
-        EstadoSolicitudDeposito::RetenidaParaAsesoriaCuratorial->value  => 'border-l-warning',
-        EstadoSolicitudDeposito::Rechazada->value                       => 'border-l-error',
-        default                                                          => 'border-l-border',
-    };
+    $columnas = [
+        'numero' => 'N.º de solicitud',
+        'estado' => 'Estado',
+        'tipo' => 'Tipo',
+        'origen' => 'Origen',
+        'grupo' => 'Grupo animal',
+        'fecha' => 'Fecha',
+        'acta' => 'Acta',
+    ];
 
     $activeFilters = collect([$filtroTipo, $filtroEstado, $filtroDesde, $filtroHasta, $soloEnProceso])->filter()->count();
 @endphp
@@ -164,39 +167,37 @@
             </flux:callout>
         @endif
 
-        {{-- Sección: En curso --}}
-        @if($activas->isNotEmpty())
-            <div class="space-y-2">
-                <div class="flex items-center gap-2">
-                    <span class="size-2 rounded-full bg-science-blue animate-pulse"></span>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary">En curso &nbsp;·&nbsp; {{ $activas->count() }}</p>
-                </div>
-                <div class="space-y-3">
-                    @foreach($activas as $deposito)
-                        <div class="rounded-lg border border-border border-l-4 {{ $leftBorder($deposito->estado) }} bg-surface shadow-sm px-5 py-4">
-                            @include('gestionprestamosrecepciones::investigador.mis-depositos._card', ['deposito' => $deposito, 'badgeVariant' => $badgeVariant, 'estadoRecepcion' => ($recepciones[$deposito->id]->estado ?? null), 'actaFirmada' => ($recepciones->get($deposito->id)?->actaDisponibleParaDepositante() ?? false)])
-                        </div>
-                    @endforeach
-                </div>
+        @foreach(['en-curso' => ['En curso', $activas], 'historial' => ['Historial', $historial]] as $seccion => [$titulo, $filas])
+            @continue($filas->isEmpty())
+            <div wire:key="mis-depositos-{{ $seccion }}" class="min-w-0 space-y-2">
+                <h2 class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                    <span aria-hidden="true" @class(['size-2 rounded-full', 'bg-science-blue' => $seccion === 'en-curso', 'bg-border' => $seccion === 'historial'])></span>
+                    {{ $titulo }} &nbsp;·&nbsp; {{ $filas->count() }}
+                </h2>
+                <x-grid-frame :label="'Mis depósitos · '.$titulo" :client="true" data-grid-resizable data-mis-depositos="{{ $seccion }}">
+                    <table class="hub-ig-movable">
+                        <thead>
+                            <tr>
+                                <th scope="col" data-grid-action data-grid-fixed="56" data-grid-label="Acciones">
+                                    <span class="sr-only">Acciones</span>
+                                </th>
+                                @foreach($columnas as $campo => $etiqueta)
+                                    <th scope="col" data-grid-field="{{ $campo }}">
+                                        {{ $etiqueta }}
+                                        <x-grid-resize :field="$campo" :label="$etiqueta" />
+                                    </th>
+                                @endforeach
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($filas as $deposito)
+                                @include('gestionprestamosrecepciones::investigador.mis-depositos._fila', ['recepcion' => $recepciones->get($deposito->id)])
+                            @endforeach
+                        </tbody>
+                    </table>
+                </x-grid-frame>
             </div>
-        @endif
-
-        {{-- Sección: Historial --}}
-        @if($historial->isNotEmpty())
-            <div class="space-y-2">
-                <div class="flex items-center gap-2">
-                    <span class="size-2 rounded-full bg-border"></span>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary">Historial &nbsp;·&nbsp; {{ $historial->count() }}</p>
-                </div>
-                <div class="space-y-3">
-                    @foreach($historial as $deposito)
-                        <div class="rounded-lg border border-border border-l-4 {{ $leftBorder($deposito->estado) }} bg-surface shadow-sm px-5 py-4 opacity-75">
-                            @include('gestionprestamosrecepciones::investigador.mis-depositos._card', ['deposito' => $deposito, 'badgeVariant' => $badgeVariant, 'estadoRecepcion' => ($recepciones[$deposito->id]->estado ?? null), 'actaFirmada' => ($recepciones->get($deposito->id)?->actaDisponibleParaDepositante() ?? false)])
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        @endif
+        @endforeach
 
     @endif
 

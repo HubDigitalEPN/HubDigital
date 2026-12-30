@@ -29,10 +29,13 @@ test('los contratos de depósitos y Pasante seleccionan exclusivamente sus panta
     for(const id of ids) {
         const previstos=shared.includes(id)
             ? (id==='depositos_cerrado' ? shared : [...shared,'recepcion_pwa'])
-            : conEditor.includes(id) ? [id,'editor_wizard'] : id==='depositos_contenido' ? ['app_movil',id,'recepcion_pwa'] : [id];
+            : conEditor.includes(id) ? [id,'editor_wizard'] : id==='depositos_contenido' ? ['app_movil',id,'depositos_grilla','recepcion_pwa'] : [id];
         assert.deepEqual(impact.focalScope(ui.definitions[id].sources).sort(),previstos);
         assert.ok(ui.definitions[id].checks.length>=4);
     }
+    const misDepositos='Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos';
+    assert.deepEqual(impact.focalScope([misDepositos+'.blade.php']),['depositos_grilla']);
+    assert.deepEqual(impact.focalScope([misDepositos+'/_fila.blade.php']).sort(),['depositos_contenido','depositos_grilla']);
     assert.deepEqual(impact.focalScope(['tests/Browser/contratos-ui-focales.mjs']),[]);
     assert.deepEqual(impact.focalScope(['resources/views/components/catalogo-ayuda.blade.php']),
         ['catalogo_alta','catalogo_importacion','depositos_contenido']);

@@ -6,10 +6,10 @@
     "build": "vite build"
   },
   "devDependencies": {
-    "axios": "^1.18.0",
+    "axios": "^1.22.0",
     "laravel-vite-plugin": "^3.0.0",
     "postcss": "^8.5.28",
     "sass": "^1.105.1",
-    "vite": "^8.2.4"
+    "vite": "^8.2.6"
   }
 }

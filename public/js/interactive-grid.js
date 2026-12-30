@@ -390,8 +390,12 @@
             const rows = [...body.rows].filter(row => !row.querySelector('td[colspan]'));
             for (const row of rows) if (!this.originalOrder.has(row)) this.originalOrder.set(row, this.nextOrder++);
             const collator = new Intl.Collator('es', {numeric: true, sensitivity: 'base'});
+            const sortValue = row => {
+                const cell = row.cells[Number(this.sortField)];
+                return cell?.dataset?.gridSortValue ?? cell?.innerText ?? '';
+            };
             const sorted = [...rows].sort((a,b) => this.sortField === '' ? this.originalOrder.get(a)-this.originalOrder.get(b)
-                : collator.compare(a.cells[Number(this.sortField)]?.innerText || '', b.cells[Number(this.sortField)]?.innerText || '') * (this.sortDirection === 'desc' ? -1 : 1));
+                : collator.compare(sortValue(a), sortValue(b)) * (this.sortDirection === 'desc' ? -1 : 1));
             if (rows[0]?.style) sorted.forEach((row, index) => { row.style.order = index; });
             else if (sorted.some((row, i) => row !== rows[i])) for (const row of sorted) body.append(row);
             const normalizar = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();

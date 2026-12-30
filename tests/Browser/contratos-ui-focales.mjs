@@ -938,6 +938,49 @@ export async function comprobarUIFocal(caso) {
         all('button').find(x=>x.textContent.trim()==='Recibir material').click();await wait(()=>root.textContent.includes('pendiente de validar contenido'));
         checks.received=!!all('a').find(x=>x.textContent.trim()==='Registrar y validar contenido');
         checks.noDuplicate=!all('button').some(x=>x.textContent.trim()==='Recibir material');
+    } else if(caso==='depositos_grilla') {
+        const grillas=all('[data-mis-depositos]');
+        if (!grillas.length) throw Error('Se necesita al menos un depósito del usuario local.');
+        const filas=all('[data-mis-depositos] tbody tr');
+        const visibles=grilla=>[...grilla.querySelectorAll('tbody tr:not([hidden])')];
+        checks.columnas=grillas.every(grilla=>grilla.querySelector('.hub-ig-search') &&
+            grilla.querySelector('th:first-child[data-grid-action][data-grid-fixed]') &&
+            [...grilla.querySelectorAll('th[data-grid-field]')].map(th=>th.dataset.gridField).join(',')==='numero,estado,tipo,origen,grupo,fecha,acta');
+        checks.acciones=filas.length>0 && filas.every(fila=>{
+            const boton=fila.cells[0].querySelector('[data-catalogo-menu-fila]');
+            const menu=boton?.popoverTargetElement;
+            const enlaces=[...fila.querySelectorAll('a')];
+            return !!boton && boton.getAttribute('aria-label').includes(fila.cells[1].textContent.trim()) &&
+                enlaces.length>0 && enlaces.every(a=>menu?.contains(a) && a.matches('[role=menuitem]')) &&
+                enlaces.some(a=>a.textContent.trim()==='Ver detalle') &&
+                enlaces.some(a=>a.pathname.endsWith('/corregir'))===/requiere corrección/i.test(fila.cells[2].textContent) &&
+                enlaces.some(a=>a.pathname.endsWith('/acta-recepcion.pdf'))===fila.cells[7].textContent.includes('Acta disponible');
+        });
+        const grilla=grillas[0], anteriores=visibles(grilla), fila=anteriores[0];
+        const boton=fila.cells[0].querySelector('[data-catalogo-menu-fila]');
+        const scroll=grilla.querySelector('.hub-ig-scroll');
+        boton.scrollIntoView({block:'center',inline:'start',behavior:'instant'});
+        const x=boton.getBoundingClientRect().left;
+        scroll.scrollLeft=scroll.scrollWidth;
+        await frame();
+        checks.fija=getComputedStyle(fila.cells[0]).position==='sticky' && Math.abs(boton.getBoundingClientRect().left-x)<2;
+        scroll.scrollLeft=0;
+        boton.click();
+        const menu=boton.popoverTargetElement;
+        await wait(()=>menu.matches(':popover-open') && menu.contains(document.activeElement));
+        const caja=menu.getBoundingClientRect();
+        checks.menu=caja.left>=0 && caja.top>=0 && caja.right<=innerWidth+1 && caja.bottom<=innerHeight+1;
+        boton.click();
+        const buscar=grilla.querySelector('input[type=search]');
+        buscar.value=fila.cells[1].textContent.trim();
+        buscar.dispatchEvent(new Event('input',{bubbles:true}));
+        grilla.querySelector('.hub-ig-search button').click();
+        await frame();
+        checks.busqueda=visibles(grilla).length===1 && visibles(grilla)[0]===fila;
+        grilla.querySelector('.hub-ig-reset').click();
+        await frame();
+        checks.restablecer=buscar.value==='' && visibles(grilla).length===anteriores.length;
+        metrics={grillas:grillas.length,filas:filas.length,ancho:innerWidth,alto:innerHeight};
     } else if(caso==='depositos_contenido') {
         await wait(()=>q('[data-contenido-recepcion]'));
         const guardar=()=>q('[data-contenido-recepcion] form button[type="submit"]');

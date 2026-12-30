@@ -123,6 +123,22 @@ test('ordenar es numérico y estable; cambiar filas por página y restaurar no p
     assert.equal(g.rows.every(row=>row.cells[1].hidden),true);
 });
 
+test('la fecha de depósito se ordena por año, mes y día y se filtra por su texto visible', async () => {
+    const g = grid({}, 2);
+    const [enero, diciembre] = g.rows;
+    Object.assign(enero.cells[1], {innerText: '01/01/2026', dataset: {gridSortValue: '2026-01-01'}});
+    Object.assign(diciembre.cells[1], {innerText: '31/12/2025', dataset: {gridSortValue: '2025-12-31'}});
+    g.state.sortField = '1';
+    await g.state.applySort();
+    assert.deepEqual(g.visible(), [diciembre, enero]);
+    g.state.sortDirection = 'desc';
+    await g.state.applySort();
+    assert.deepEqual(g.visible(), [enero, diciembre]);
+    g.state.columnFilters = {1: {operator: 'equals', value: '31/12/2025'}};
+    g.state.renderClientRows();
+    assert.deepEqual(g.visible(), [diciembre]);
+});
+
 test('mover y ocultar columnas solo cambia su posición visual; conserva controles y DOM canónico', () => {
     const g = grid();
     g.rows.forEach(row => { row.cells.forEach(cell => cell.style = {}); });

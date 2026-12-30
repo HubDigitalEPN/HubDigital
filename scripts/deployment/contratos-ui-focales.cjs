@@ -38,7 +38,14 @@ Object.assign(definitions, {
     },
     captura_dwc: {sources:['resources/views/livewire/captura-darwin-core.blade.php','app/Livewire/CapturaDarwinCore.php'], checks:['reserved','saved','labels','responsive']},
 });
-definitions.depositos_contenido.sources.push('Modules/GestionPrestamosRecepciones/app/Infrastructure/Persistence/Models/SolicitudDepositoEloquentModel.php','Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos/_card.blade.php','Modules/GestionPrestamosRecepciones/resources/views/curador/revisar-deposito.blade.php','Modules/GestionPrestamosRecepciones/resources/views/curador/bandeja-depositos.blade.php','Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','Modules/GestionPrestamosRecepciones/resources/views/components/deposito-status-badge.blade.php');
+definitions.depositos_contenido.sources.push('Modules/GestionPrestamosRecepciones/app/Infrastructure/Persistence/Models/SolicitudDepositoEloquentModel.php','Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos/_fila.blade.php','Modules/GestionPrestamosRecepciones/resources/views/curador/revisar-deposito.blade.php','Modules/GestionPrestamosRecepciones/resources/views/curador/bandeja-depositos.blade.php','Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','Modules/GestionPrestamosRecepciones/resources/views/components/deposito-status-badge.blade.php');
+definitions.depositos_grilla = {
+    sources: [
+        'Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos.blade.php',
+        'Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos/_fila.blade.php',
+    ],
+    checks: ['columnas', 'acciones', 'menu', 'busqueda', 'restablecer', 'fija', 'responsive'],
+};
 definitions.depositos_documento.sources.push('Modules/GestionPrestamosRecepciones/resources/views/pdf/documento-ingreso.blade.php','Modules/GestionPrestamosRecepciones/app/Infrastructure/Services/DocumentoIngresoDeposito.php','Modules/GestionPrestamosRecepciones/app/Infrastructure/Notifications/CodigoQrDisponibleNotification.php');
 for (const id of ['depositos_ingreso','depositos_rechazo','depositos_reintento']) definitions[id].sources.push(
     'Modules/GestionPrestamosRecepciones/resources/views/curador/validar-ingreso-qr.blade.php',
@@ -59,6 +66,12 @@ definitions.chat.checks.push('catalogRestore','bothHidden');
 definitions.chat.sources.push('public/pwa-cache.js','public/service-worker.js');
 definitions.laboratorio.sources.push(...['Adrian.jpg','vladimir_carvajal.jpg','David_Donoso_2.jpg','asistente.jpg','edith_montalvo.jpg','Edith_M.jpg','Dayana_T1.jpg','Monica_Guerra.png','Diego_Almeida.png','Michelle_Velez.jpg','Pablo_Arguello.png','Selene_Baez.png'].map(file=>'public/images/laboratorio/equipo/'+file));
 for (const [id, value] of Object.entries(definitions)) for (const source of value.sources) (owner[source] ||= []).push(id);
+definitions.depositos_grilla.sources.push(
+    'Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/Investigador/MisDepositos.php',
+    'resources/views/components/grid-frame.blade.php', 'resources/views/components/grid-resize.blade.php',
+    'resources/views/components/grid-tools.blade.php', 'resources/views/components/catalogo-menu-fila.blade.php',
+    'public/js/interactive-grid.js', 'public/css/interactive-grid.css',
+);
 Object.assign(owner, {
     // Las pantallas retiradas se acreditan por el contrato de redirección y
     // ausencia de la pantalla; no tienen un cuerpo DOM que volver a abrir.
@@ -73,6 +86,8 @@ Object.assign(owner, {
     'Modules/CatalogoPublico/resources/views/components/busqueda-universal.blade.php':['tarjetas'],
 });
 const contracts = {
+    'Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos.blade.php':['tests/Unit/MisDepositosGrillaTest.php'],
+    'Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos/_fila.blade.php':['tests/Unit/MisDepositosGrillaTest.php'],
     'Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/DescargarActaRecepcion.php':['tests/Feature/DepositosPlantillaCierreTest.php'],
     'Modules/InventarioGestionColeccion/app/Infrastructure/SeguimientoFisico/Importers/ActualizacionCatalogo.php':['tests/Feature/ImportacionCatalogoMatricesTest.php'],
     'app/Services/DirectorioInstituciones.php':['tests/Feature/InstitucionesUnificadasTest.php'],

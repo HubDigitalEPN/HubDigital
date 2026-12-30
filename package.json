@@ -19,7 +19,7 @@
         "phylotree": "2.6.0",
         "tailwindcss": "^4.0.7",
         "three": "0.186.1",
-        "vite": "^8.2.4"
+        "vite": "^8.2.6"
     },
     "overrides": {
         "concurrently": {
