@@ -18,7 +18,6 @@ final class DomPdfGeneradorActaRecepcionAdapter implements GeneradorActaRecepcio
 
     public function generar(ConsultarDetalleRecepcionOutput $recepcion): string
     {
-        $depositante = $this->usuarios->obtenerDatosDepositante($recepcion->investigadorId);
         $curador = $recepcion->actaGeneradaPor !== null ? $this->usuarios->obtenerNombre($recepcion->actaGeneradaPor) : null;
         $nombreFirma = $curador;
         if ($curador !== null && preg_match('/^Adri[aá]n(?:\s+Esteban)?\s+Troya\b/iu', trim($curador))) $nombreFirma = 'Dr. Adrian Troya';
@@ -36,11 +35,9 @@ final class DomPdfGeneradorActaRecepcionAdapter implements GeneradorActaRecepcio
         return Pdf::loadView('gestionprestamosrecepciones::pdf.acta-recepcion', [
             'recepcion' => $recepcion,
             'contenidoRecibido' => app(\Modules\GestionPrestamosRecepciones\Infrastructure\Services\ContenidoRecibidoDeposito::class)->detalle($recepcion->solicitudId),
-            'depositante' => $depositante,
-            'investigador' => $depositante?->nombre ?? $recepcion->investigadorId,
             'curador' => $curador,
             'nombreFirma' => $nombreFirma,
-            'borrador' => $lote->acta_borrador ?? app(DatosActaRecepcion::class)->predeterminados($recepcion),
+            'borrador' => app(DatosActaRecepcion::class)->predeterminados($recepcion, $lote->acta_borrador),
             'fecha' => $fecha,
             'versionActa' => $versionActa,
             'perfilFirma' => ['perfil' => $perfil, 'rol' => 'curador', 'bloque' => 'https://firmas.hubdigital.invalid/bloques/'.$ruta, 'zona' => 'https://firmas.hubdigital.invalid/zonas/'.$ruta],

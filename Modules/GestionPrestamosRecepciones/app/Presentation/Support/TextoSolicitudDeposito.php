@@ -31,7 +31,7 @@ final class TextoSolicitudDeposito
             '{titular}' => TextoOficio::nombre($solicitud->solicitud_nombre_permiso ?: 'nombre del titular'),
             '{tipo_identificacion}' => $tipo,
             '{identificacion}' => $solicitud->solicitud_cedula ?: '##########',
-            '{cargo}' => mb_convert_case(trim($solicitud->solicitud_cargo ?: 'cargo'), MB_CASE_TITLE, 'UTF-8'),
+            '{cargo}' => trim($solicitud->solicitud_cargo ?: 'cargo'),
             '{grupo}' => mb_strtolower($solicitud->solicitud_grupo ?: 'grupo de especímenes'),
             '{proyecto}' => TextoOficio::oracion($solicitud->solicitud_proyecto ?: 'título del proyecto'),
         ]);

@@ -62,7 +62,7 @@
             </tr>
             <tr>
                 <td class="etq">Depositante</td>
-                <td class="val">{{ $investigador }}</td>
+                <td class="val">{{ $representante->nombre }}@if($representante->cargo !== '')<br>{{ $representante->cargo }}@endif</td>
             </tr>
             <tr>
                 <td class="etq">Fecha de aprobación</td>

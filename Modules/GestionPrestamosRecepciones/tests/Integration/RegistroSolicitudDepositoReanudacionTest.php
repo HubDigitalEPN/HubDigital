@@ -29,16 +29,16 @@ test('una solicitud nueva no conserva errores del formulario anterior al descart
         ->call('descartarBorrador')
         ->assertHasNoErrors()->assertSet('paso', 0)->assertSet('solicitudId', null)
         ->assertSet('solicitudGrupo', '')->assertSet('borradorRestaurado', false)
-        ->assertSet('solicitudNombrePermiso', $depositante->name)
+        ->assertSet('solicitudNombrePermiso', '')
         ->assertSet('solicitudCorreo', $depositante->email)
-        ->assertSet('solicitudCargo', 'Investigadora de inicio')
+        ->assertSet('solicitudCargo', '')->assertSet('cargoConsultor', 'Investigadora de inicio')
         ->assertSet('solicitudInstitucion', 'Institución de inicio')
         ->assertDispatched('close-toast')->assertNotDispatched('solicitud-validation-errors')
         ->assertSee('Generar PDF')
         ->call('visualizarPdfSolicitud')->assertHasNoErrors()
         ->assertSet('mostrarVistaPdfSolicitud', true)->assertSet('solicitudId', null)
         ->set('mostrarVistaPdfSolicitud', false)
-        ->call('guardarSolicitudInicial')->assertHasErrors('solicitudGrupo');
+        ->call('guardarSolicitudInicial')->assertHasErrors(['solicitudNombrePermiso', 'solicitudCargo', 'solicitudGrupo']);
     expect(SolicitudDepositoEloquentModel::where('investigador_id', (string) $depositante->id)->exists())->toBeFalse();
 });
 

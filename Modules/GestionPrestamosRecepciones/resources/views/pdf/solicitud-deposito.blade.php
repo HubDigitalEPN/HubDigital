@@ -12,7 +12,7 @@
         .firma a { display: block; position: absolute; color: #fff; font-size: 1px; line-height: 1px; text-decoration: none; }
         .firma .bloque { inset: 0; }
         .firma .zona { left: 8px; right: 8px; top: 8px; bottom: 8px; }
-        .firmante { border-top: 1px solid #334155; padding-top: 8px; }
+        .firmante { border-top: 1px solid #334155; padding-top: 8px; page-break-inside: avoid; }
         .meta { color: #64748b; font-size: 8px; margin-top: 42px; }
     </style>
 </head>
@@ -50,6 +50,7 @@
     </div>
     <div class="firmante">
         <strong>{{ \App\Support\TextoOficio::nombre((string) $solicitud->solicitud_nombre_permiso) }}</strong><br>
+        @if(filled($solicitud->solicitud_cargo ?? null)){{ $solicitud->solicitud_cargo }}<br>@endif
         @if(filled($institucionFirmante ?? null))
             {{ \App\Support\TextoOficio::nombre($institucionFirmante) }}<br>
         @endif

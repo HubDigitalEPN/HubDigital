@@ -75,6 +75,7 @@ use Modules\GestionPrestamosRecepciones\Infrastructure\Jobs\ClasificarDocumentoC
 use Modules\GestionPrestamosRecepciones\Infrastructure\Jobs\ExtraccionDatosDocumentoJob;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Jobs\VerificarFirmaDocumentoJob;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\MatrizEspeciesEloquentModel;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Documentos\RepresentanteSolicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\AsistenteDocumentalDepositos;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\EliminarBorradorConArchivos;
@@ -474,14 +475,13 @@ final class RegistroSolicitudDeposito extends Component
     {
         $this->cargoConsultor = (string) (auth()->user()->cargo ?? '');
         $this->institucionConsultor = (string) (auth()->user()->institucion ?? '');
-        $this->solicitudNombrePermiso = (string) auth()->user()->name;
-        $this->solicitudInstitucion = (string) (auth()->user()->institucion ?? '');
-        $this->solicitudCargo = (string) (auth()->user()->cargo ?? '');
+        // El oficio se firma antes de adjuntar los permisos. El titular y el
+        // cargo deben declararse expresamente, incluso si coinciden con la cuenta.
+        $this->solicitudNombrePermiso = '';
+        $this->solicitudCargo = '';
         $this->solicitudCorreo = (string) auth()->user()->email;
-        foreach (['solicitudCargo' => 'usuarios.cargos_catalogo', 'solicitudInstitucion' => 'usuarios.instituciones_catalogo'] as $campo => $tabla) {
-            $this->{$campo} = (string) (DB::table($tabla)->where('activo', true)
-                ->whereRaw('lower(nombre) = lower(?)', [trim($this->{$campo})])->value('nombre') ?? '');
-        }
+        $this->solicitudInstitucion = (string) (DB::table('usuarios.instituciones_catalogo')->where('activo', true)
+            ->whereRaw('lower(nombre) = lower(?)', [trim($this->institucionConsultor)])->value('nombre') ?? '');
         if ($this->institucionConsultor !== '' && ! DB::table('usuarios.instituciones_catalogo')
             ->where('nombre', $this->institucionConsultor)->where('activo', true)->exists()) {
             $this->institucionConsultor = '';
@@ -640,6 +640,9 @@ final class RegistroSolicitudDeposito extends Component
 
     private function restaurarDesdeBorrador(SolicitudDepositoEloquentModel $model): void
     {
+        $oficio = RepresentanteSolicitud::paraOficio($model);
+        $identidadActualizada = $oficio !== $model;
+        $model = $oficio;
         $this->borradorRestaurado = true;
         $this->solicitudId = $model->id;
         $this->numeroSolicitud = $model->numero;
@@ -663,7 +666,7 @@ final class RegistroSolicitudDeposito extends Component
         $this->solicitudInstitucion = (string) ($model->solicitud_institucion ?? $this->solicitudInstitucion);
         $this->solicitudCorreo = (string) ($model->solicitud_correo ?? $this->solicitudCorreo);
         $this->solicitudOficio = (string) ($model->solicitud_oficio ?? '');
-        $this->solicitudCambiosPendientes = ! $oficioCompleto;
+        $this->solicitudCambiosPendientes = ! $oficioCompleto || $identidadActualizada;
         if ($oficioCompleto) {
             $reglas = $this->reglasSolicitud();
             $valores = [];

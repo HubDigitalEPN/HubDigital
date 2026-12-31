@@ -14,10 +14,28 @@ final readonly class DatosActaRecepcion
 
     public function __construct(private UsuarioNombrePort $usuarios) {}
 
-    public function predeterminados(ConsultarDetalleRecepcionOutput $recepcion): array
+    public function predeterminados(ConsultarDetalleRecepcionOutput $recepcion, ?array $borrador = null): array
     {
-        $solicitud = SolicitudDepositoEloquentModel::findOrFail($recepcion->solicitudId);
-        $depositante = $this->usuarios->obtenerDatosDepositante($recepcion->investigadorId);
+        if ($recepcion->actaFirmada && $borrador !== null) {
+            return $borrador;
+        }
+        return $this->paraSolicitud($recepcion, SolicitudDepositoEloquentModel::findOrFail($recepcion->solicitudId), $borrador);
+    }
+
+    public function paraSolicitud(ConsultarDetalleRecepcionOutput $recepcion, SolicitudDepositoEloquentModel $solicitud, ?array $borrador = null): array
+    {
+        $representante = RepresentanteSolicitud::de($solicitud);
+        if ($borrador !== null) {
+            // Corregir la precarga antigua sin deshacer las ediciones de Curaduría.
+            $perfil = $this->usuarios->obtenerDatosDepositante($recepcion->investigadorId);
+            if (blank($borrador['destinatario'] ?? null)
+                || ($perfil && $borrador['destinatario'] === $perfil->nombre && ($borrador['cargo'] ?? '') === ($perfil->cargo ?? ''))) {
+                $borrador['destinatario'] = $representante->nombre;
+                $borrador['cargo'] = $representante->cargo;
+            }
+
+            return $borrador;
+        }
         $recoleccion = $recepcion->nroPermisoRecoleccion ?: '—';
         $movilizacion = $recepcion->nroPermisoMovilizacion ?: '—';
         $modalidad = $recepcion->tipoTramite === 'Donación'
@@ -25,9 +43,9 @@ final readonly class DatosActaRecepcion
             : 'confirmo la recepción del material biológico abajo indicado, el cual será depositado en las colecciones temporales del Laboratorio de Invertebrados, Departamento de Biología, Escuela Politécnica Nacional (MEPN).';
 
         return [
-            'destinatario' => $depositante?->nombre ?? $solicitud->solicitud_nombre_permiso ?? '',
-            'cargo' => $depositante?->cargo ?? $solicitud->solicitud_cargo ?? '',
-            'institucion' => $depositante?->institucion ?? $solicitud->solicitud_institucion ?? '',
+            'destinatario' => $representante->nombre,
+            'cargo' => $representante->cargo,
+            'institucion' => $solicitud->solicitud_institucion ?? '',
             'introduccion' => "Toda vez revisada la documentación requerida para el ingreso de especímenes, incluyendo autorización de investigación ({$recoleccion}) y movilización ({$movilizacion}), ".$modalidad,
             'proyecto' => $solicitud->solicitud_proyecto ?? '',
             'grupo' => $recepcion->grupoAnimal ?? '',

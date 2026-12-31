@@ -6,6 +6,7 @@ namespace Modules\GestionPrestamosRecepciones\Infrastructure\Documents;
 
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Documentos\RepresentanteSolicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\MatrizEspeciesEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel;
 
@@ -14,7 +15,6 @@ final class GeneradorPdfActaTransferenciaDominio
 {
     public function generar(SolicitudDepositoEloquentModel $solicitud): string
     {
-        $depositante = User::find($solicitud->investigador_id);
         $curador = $solicitud->curador_responsable !== null
             ? User::find($solicitud->curador_responsable)
             : null;
@@ -26,7 +26,7 @@ final class GeneradorPdfActaTransferenciaDominio
 
         return Pdf::loadView('gestionprestamosrecepciones::pdf.acta-transferencia-dominio', [
             'solicitud' => $solicitud,
-            'depositante' => $depositante,
+            'representante' => RepresentanteSolicitud::de($solicitud),
             'curador' => $curador,
             'registros' => $matriz?->registros ?? collect(),
             'fecha' => $fecha,

@@ -5,7 +5,7 @@ body{font-family:DejaVu Sans,sans-serif;font-size:11px;color:#16324b;line-height
 <p>Escuela Politécnica Nacional · Laboratorio de Invertebrados</p><h1>Documento de ingreso</h1>
 <p>Solicitud {{ $solicitud->numero }} · {{ $solicitud->tipo_tramite }}</p>
 <dl>
-<dt>Titular / depositante</dt><dd>{{ $solicitud->solicitud_nombre_permiso ?: $solicitud->nombre_investigador_documento }}</dd>
+<dt>Titular / depositante</dt><dd>{{ $representante->nombre }}@if($representante->cargo !== '')<br>{{ $representante->cargo }}@endif</dd>
 <dt>Proyecto / institución</dt><dd>{{ $solicitud->solicitud_proyecto }} · {{ $solicitud->solicitud_institucion }}</dd>
 <dt>Material declarado</dt><dd>{{ $solicitud->grupo_animal ?: $solicitud->solicitud_grupo }} · {{ $solicitud->nro_lotes ?? 'No declarado' }} lotes · {{ $solicitud->nro_individuos ?? 'No declarado' }} individuos</dd>
 <dt>Localidad</dt><dd>{{ $solicitud->localidad ?: $solicitud->provincia_origen }}</dd>

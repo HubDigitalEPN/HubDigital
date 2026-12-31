@@ -8,6 +8,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Documentos\RepresentanteSolicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel as Solicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\AlmacenamientoDepositos;
 
@@ -41,6 +42,7 @@ final class DocumentoIngresoDeposito
         $url = url($this->urlQr($aprobada));
         // Render y almacenamiento fuera del bloqueo: una caída de R2 no retiene la transacción.
         $pdf = Pdf::loadView('gestionprestamosrecepciones::pdf.documento-ingreso', [
+            'representante' => RepresentanteSolicitud::de($aprobada),
             'solicitud' => $aprobada, 'qr' => base64_encode(GeneradorQrSvg::svg($url, 220)), 'url' => $url,
         ])->setPaper('a4')->output();
         // Un candidato nunca sobrescribe los bytes de otro proceso concurrente.

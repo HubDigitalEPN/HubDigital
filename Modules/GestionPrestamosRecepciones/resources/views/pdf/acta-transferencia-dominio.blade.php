@@ -3,7 +3,7 @@
     $logoDb = public_path('images/logo-DB.jpg');
     $logoEpnB64 = is_file($logoEpn) ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoEpn)) : null;
     $logoDbB64 = is_file($logoDb) ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($logoDb)) : null;
-    $nombreDepositante = $depositante?->name ?: ($solicitud->nombre_investigador_documento ?: 'Depositante responsable');
+    $nombreDepositante = $representante->nombre ?: 'Depositante responsable';
     $nombreCurador = $curador?->name ?: 'Curaduría del Laboratorio de Invertebrados';
 @endphp
 <!DOCTYPE html>
@@ -94,7 +94,7 @@
     @endif
 
     <table class="responsables">
-        <tr><th>Depositante responsable</th><td>{{ $nombreDepositante }}</td></tr>
+        <tr><th>Depositante responsable</th><td>{{ $nombreDepositante }}@if($representante->cargo !== '')<br>{{ $representante->cargo }}@endif</td></tr>
         <tr><th>Curaduría responsable</th><td>{{ $nombreCurador }}</td></tr>
         <tr><th>Condición del documento</th><td>Generado por el sistema al aprobar la donación; la firma electrónica corresponde al acta final de recepción.</td></tr>
     </table>

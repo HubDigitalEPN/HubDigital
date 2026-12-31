@@ -9,6 +9,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\URL;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Documentos\RepresentanteSolicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel;
 
 /** Oficio de solicitud basado en la plantilla institucional adjunta. */
@@ -16,6 +17,7 @@ final class GeneradorPdfSolicitudDeposito
 {
     public function previsualizar(SolicitudDepositoEloquentModel $solicitud): string
     {
+        $solicitud = RepresentanteSolicitud::paraOficio($solicitud);
         return Pdf::loadView('gestionprestamosrecepciones::pdf.solicitud-deposito', [
             'solicitud' => $solicitud,
             'textoOficio' => TextoSolicitudDeposito::redactar($solicitud, WizardCopy::text(TextoSolicitudDeposito::PLANTILLA)),
@@ -27,12 +29,13 @@ final class GeneradorPdfSolicitudDeposito
 
     public function estaGenerado(SolicitudDepositoEloquentModel $solicitud): bool
     {
-        return Cache::has($this->clave($solicitud));
+        return Cache::has($this->clave(RepresentanteSolicitud::paraOficio($solicitud)));
     }
 
     public function generar(SolicitudDepositoEloquentModel $solicitud): string
     {
         $solicitud->refresh();
+        $solicitud = RepresentanteSolicitud::paraOficio($solicitud);
         foreach ([
             'solicitud_nombre_permiso', 'solicitud_cedula', 'solicitud_cargo',
             'solicitud_grupo', 'solicitud_proyecto', 'solicitud_institucion',
@@ -82,7 +85,7 @@ final class GeneradorPdfSolicitudDeposito
     public function olvidar(SolicitudDepositoEloquentModel $solicitud): void
     {
         $indice = 'oficio-pdf-indice:'.$solicitud->id;
-        foreach (array_unique([...Cache::get($indice, []), $this->clave($solicitud)]) as $clave) Cache::forget($clave);
+        foreach (array_unique([...Cache::get($indice, []), $this->clave(RepresentanteSolicitud::paraOficio($solicitud))]) as $clave) Cache::forget($clave);
         Cache::forget($indice);
     }
 

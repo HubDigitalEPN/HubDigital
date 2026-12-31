@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\DirectorioTemporalHubDigital;
 use Modules\GestionPrestamosRecepciones\Application\Ports\ExtraccionDatosDocumentoPort;
 use Modules\GestionPrestamosRecepciones\Domain\Services\AnalizadorDocumentoAmbiental;
+use Modules\GestionPrestamosRecepciones\Domain\Services\RepresentanteDocumento;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\DatosIntegradosDocumento;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\AlmacenamientoDepositos;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Storage\ValidadorPdfDeposito;
@@ -50,7 +51,10 @@ final class LocalExtraccionDatosDocumentoAdapter implements ExtraccionDatosDocum
                 || ($analisis['tipo_detectado'] ?? null) === $tipoEsperado;
             $contenidoAutocompletable = $contenidoCompatible
                 && ($analisis['autocompletado_habilitado'] ?? false) === true;
+            $representante = $contenidoAutocompletable || $tipoEsperado === null
+                ? RepresentanteDocumento::leer($texto) : null;
             $metadata['documentos'][$nombre] = [
+                'representante' => $representante,
                 'motor' => $motor,
                 'caracteres' => mb_strlen($texto),
                 'texto_sha256' => hash('sha256', $texto),
@@ -63,6 +67,8 @@ final class LocalExtraccionDatosDocumentoAdapter implements ExtraccionDatosDocum
                 'analisis' => $analisis,
             ];
 
+            // El representante de la entidad puede ser distinto del investigador.
+            // Se conserva como pareja en su documento, sin cambiar los datos de la matriz.
             $estructurados = [
                 'nroPermisoRecoleccion' => $analisis['numero_autorizacion'] ?? null,
                 'nroPermisoMovilizacion' => ($analisis['tipo_detectado'] ?? null) === AnalizadorDocumentoAmbiental::GUIA_MOVILIZACION

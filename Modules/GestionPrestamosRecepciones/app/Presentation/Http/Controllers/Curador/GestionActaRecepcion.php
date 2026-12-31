@@ -40,7 +40,7 @@ final class GestionActaRecepcion extends Component
         abort_if($recepcion === null, 404);
         $lote = RecepcionLoteEloquentModel::query()->where('solicitud_deposito_id', $id)->first();
         $this->versionBorrador = (int) $lote?->acta_original_version;
-        $this->borrador = $lote?->acta_borrador ?? $datos->predeterminados($recepcion);
+        $this->borrador = $datos->predeterminados($recepcion, $lote?->acta_borrador);
     }
 
     public function generar(

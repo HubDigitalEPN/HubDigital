@@ -99,9 +99,9 @@
 
     {{-- Destinatario --}}
     <div class="destinatario">
-        <span class="nombre">{{ $borrador['destinatario'] ?? $investigador }}</span><br>
-        @if($cargoActa = $borrador['cargo'] ?? $depositante?->cargo){{ $cargoActa }}<br>@endif
-        {{ $borrador['institucion'] ?? $depositante?->institucion }}
+        <span class="nombre">{{ $borrador['destinatario'] ?? $investigador ?? '' }}</span><br>
+        @if(filled($borrador['cargo'] ?? null)){{ $borrador['cargo'] }}<br>@endif
+        {{ $borrador['institucion'] ?? '' }}
     </div>
 
     <p class="saludo">De mis consideraciones:</p>

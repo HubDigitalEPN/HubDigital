@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\GestionPrestamosRecepciones\Presentation\Http\Controllers;
 
 use Illuminate\Contracts\View\View;
-use Modules\GestionPrestamosRecepciones\Application\Ports\UsuarioNombrePort;
+use Modules\GestionPrestamosRecepciones\Infrastructure\Documentos\RepresentanteSolicitud;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Models\SolicitudDepositoEloquentModel;
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\GeneradorQrSvg;
 
@@ -18,7 +18,7 @@ use Modules\GestionPrestamosRecepciones\Infrastructure\Services\GeneradorQrSvg;
  */
 final class ImprimirQrDeposito
 {
-    public function __invoke(string $id, UsuarioNombrePort $usuarios): View
+    public function __invoke(string $id): View
     {
         $user = auth()->user();
 
@@ -36,9 +36,7 @@ final class ImprimirQrDeposito
             'qrBase64' => base64_encode(GeneradorQrSvg::svg(route('prestamos.lote.resolver', $deposito->codigo_qr), 360)),
             'numero' => $deposito->numero,
             'tipoTramite' => $deposito->tipo_tramite,
-            'investigador' => $usuarios->obtenerNombre($deposito->investigador_id)
-                ?? $deposito->nombre_investigador_documento
-                ?? $deposito->investigador_id,
+            'representante' => RepresentanteSolicitud::de($deposito),
             'fechaAprobacion' => $deposito->aprobada_en?->format('d/m/Y'),
         ]);
     }
