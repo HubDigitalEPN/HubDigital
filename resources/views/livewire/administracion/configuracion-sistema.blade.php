@@ -59,7 +59,7 @@
             <flux:input wire:model="smtpPort" type="number" min="1" max="65535" label="Puerto" required autocomplete="off" />
             <flux:input wire:model="smtpUsername" type="email" label="Usuario SMTP" required autocomplete="off" />
             <flux:input wire:model="fromAddress" type="email" label="Correo remitente" required autocomplete="off" />
-            <flux:input wire:model="fromName" label="Nombre visible" required autocomplete="off" />
+            <flux:input :value="config('mail.from.name')" label="Nombre visible" readonly />
             <flux:input
                 name="smtp_password"
                 type="password"

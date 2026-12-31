@@ -60,7 +60,7 @@ final class SystemMailConfigurationService
                 'username' => $username,
                 'password' => $password,
                 'from_address' => $fromAddress,
-                'from_name' => (string) config('mail.from.name', 'HubDigital'),
+                'from_name' => config('mail.from.name'),
                 'updated_by' => null,
             ],
         );
@@ -72,7 +72,7 @@ final class SystemMailConfigurationService
     }
 
     /**
-     * @param  array{host:string,port:int,username:string,from_address:string,from_name:string}  $data
+     * @param  array{host:string,port:int,username:string,from_address:string}  $data
      */
     public function save(array $data, #[\SensitiveParameter] string $password, User $actor): SystemMailConfiguration
     {
@@ -88,6 +88,7 @@ final class SystemMailConfigurationService
             throw new \DomainException('Ingresa la contraseña de aplicación SMTP.');
         }
 
+        $data['from_name'] = config('mail.from.name');
         SystemMailConfiguration::query()->upsert(
             [['id' => 1, ...$data, 'password' => Crypt::encryptString($effectivePassword), 'updated_by' => $actor->getKey()]],
             ['id'],
@@ -109,7 +110,6 @@ final class SystemMailConfigurationService
             'mail.mailers.smtp.username' => $configuration->username,
             'mail.mailers.smtp.password' => $configuration->password,
             'mail.from.address' => $configuration->from_address,
-            'mail.from.name' => $configuration->from_name,
         ]);
     }
 }

@@ -112,7 +112,8 @@ return [
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        // El nombre institucional es común a todos los envíos, incluso con un SMTP anterior.
+        'name' => 'Laboratorio de Invertebrados',
     ],
 
 ];

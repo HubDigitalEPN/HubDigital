@@ -39,8 +39,6 @@ final class ConfiguracionSistema extends Component
 
     public string $fromAddress = '';
 
-    public string $fromName = 'HubDigital';
-
     public string $destinatarioPrueba = '';
 
     public bool $configuracionGuardada = false;
@@ -60,7 +58,6 @@ final class ConfiguracionSistema extends Component
         $this->smtpPort = (int) ($configuration?->port ?? config('mail.mailers.smtp.port', 587));
         $this->smtpUsername = (string) ($configuration?->username ?? config('mail.mailers.smtp.username', ''));
         $this->fromAddress = (string) ($configuration?->from_address ?? config('mail.from.address', ''));
-        $this->fromName = (string) ($configuration?->from_name ?? config('mail.from.name', 'HubDigital'));
         $this->destinatarioPrueba = (string) auth()->user()?->email;
     }
 
@@ -75,7 +72,6 @@ final class ConfiguracionSistema extends Component
             'smtpPort' => ['required', 'integer', 'between:1,65535'],
             'smtpUsername' => ['required', 'email:rfc', 'max:255'],
             'fromAddress' => ['required', 'email:rfc', 'max:255'],
-            'fromName' => ['required', 'string', 'max:255'],
         ]);
 
         Validator::make(['password' => $password], [
@@ -88,7 +84,6 @@ final class ConfiguracionSistema extends Component
                 'port' => (int) $validated['smtpPort'],
                 'username' => strtolower(trim($validated['smtpUsername'])),
                 'from_address' => strtolower(trim($validated['fromAddress'])),
-                'from_name' => trim($validated['fromName']),
             ], $password, auth()->user());
         } catch (\DomainException $exception) {
             throw ValidationException::withMessages(['smtpPassword' => $exception->getMessage()]);

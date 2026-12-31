@@ -76,7 +76,13 @@ final class TablasCatalogoDatos
 
     public function columnas(array $tabla): array
     {
-        return array_column(Schema::getColumns($tabla[1]), null, 'name');
+        $columnas = array_column(Schema::getColumns($tabla[1]), null, 'name');
+        if ($this->esCorreo($tabla)) {
+            // El nombre institucional lo define la aplicación, no la cuenta SMTP.
+            unset($columnas['from_name']);
+        }
+
+        return $columnas;
     }
 
     public function columnasVisibles(array $tabla, array $columnas): array
