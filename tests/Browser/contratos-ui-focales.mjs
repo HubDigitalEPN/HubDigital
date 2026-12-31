@@ -938,6 +938,29 @@ export async function comprobarUIFocal(caso) {
         all('button').find(x=>x.textContent.trim()==='Recibir material').click();await wait(()=>root.textContent.includes('pendiente de validar contenido'));
         checks.received=!!all('a').find(x=>x.textContent.trim()==='Registrar y validar contenido');
         checks.noDuplicate=!all('button').some(x=>x.textContent.trim()==='Recibir material');
+    } else if(caso==='dashboard_depositante') {
+        await frame();
+        const panel=q('.hub-depositor-home');
+        if(!panel)throw Error('Falta el panel del depositante.');
+        const indicadores=all('.dep-totals a'), filas=all('.dep-legend tbody tr');
+        const valor=el=>Number(el.textContent.replace(/\./g,'').trim());
+        const total=valor(indicadores[0].querySelector('strong'));
+        const barras=all('.dep-material a'), movimientos=all('.dep-report tbody tr');
+        checks.indicadores=indicadores.length===6 && indicadores.every(a=>a.hasAttribute('wire:navigate') &&
+            a.pathname.endsWith('/prestamos/mis-depositos') && Number.isInteger(valor(a.querySelector('strong'))));
+        checks.accesos=all('.dep-title nav a').length===3 && !!q('.dep-title nav button') &&
+            !!q('.dep-title .dep-primary') && !!q('.dep-report header a');
+        checks.grafico=total>0 ? filas.length===5 && filas.reduce((sum,f)=>sum+valor(f.cells[1]),0)===total &&
+            all('.dep-donut circle').reduce((sum,c)=>sum+parseInt(c.getAttribute('stroke-dasharray'),10),0)===total &&
+            q('.dep-donut').offsetWidth>100 : !q('.dep-donut') && !!q('[aria-labelledby="mis-solicitudes-title"] .dep-empty');
+        checks.material=total>0 ? barras.length===5 && barras.every(a=>
+            a.offsetHeight>0 && a.offsetHeight<100 && Number(a.querySelector('rect').getAttribute('width'))===valor(a.querySelector('strong'))) :
+            !barras.length && !!q('[aria-labelledby="aporte-title"] .dep-empty');
+        checks.movimientos=movimientos.length===Math.min(4,total) && movimientos.every(tr=>
+            tr.cells.length===4 && tr.querySelector('th a[href]') && tr.querySelector('time'));
+        checks.ajuste=panel.scrollWidth<=panel.clientWidth+1 && all('.dep-region,.dep-title,.dep-material a').every(el=>
+            el.scrollWidth<=el.clientWidth+1) && document.documentElement.scrollWidth<=document.documentElement.clientWidth+1;
+        metrics={ancho:innerWidth,total,movimientos:movimientos.length};
     } else if(caso==='depositos_grilla') {
         const grillas=all('[data-mis-depositos]');
         if (!grillas.length) throw Error('Se necesita al menos un depósito del usuario local.');

@@ -39,6 +39,10 @@ Object.assign(definitions, {
     captura_dwc: {sources:['resources/views/livewire/captura-darwin-core.blade.php','app/Livewire/CapturaDarwinCore.php'], checks:['reserved','saved','labels','responsive']},
 });
 definitions.depositos_contenido.sources.push('Modules/GestionPrestamosRecepciones/app/Infrastructure/Persistence/Models/SolicitudDepositoEloquentModel.php','Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos/_fila.blade.php','Modules/GestionPrestamosRecepciones/resources/views/curador/revisar-deposito.blade.php','Modules/GestionPrestamosRecepciones/resources/views/curador/bandeja-depositos.blade.php','Modules/GestionPrestamosRecepciones/resources/views/receptor/bandeja-recepciones.blade.php','Modules/GestionPrestamosRecepciones/resources/views/components/deposito-status-badge.blade.php');
+definitions.dashboard_depositante = {
+    sources: ['resources/views/livewire/dashboard/depositante-panel.blade.php', 'public/css/dashboard-depositante.css'],
+    checks: ['indicadores', 'grafico', 'material', 'movimientos', 'accesos', 'ajuste'],
+};
 definitions.depositos_grilla = {
     sources: [
         'Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos.blade.php',
@@ -86,6 +90,8 @@ Object.assign(owner, {
     'Modules/CatalogoPublico/resources/views/components/busqueda-universal.blade.php':['tarjetas'],
 });
 const contracts = {
+    'resources/views/livewire/dashboard/depositante-panel.blade.php': ['tests/Unit/DashboardDepositanteTest.php'],
+    'public/css/dashboard-depositante.css': ['tests/Unit/DashboardDepositanteTest.php'],
     'Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos.blade.php':['tests/Unit/MisDepositosGrillaTest.php'],
     'Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos/_fila.blade.php':['tests/Unit/MisDepositosGrillaTest.php'],
     'Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/DescargarActaRecepcion.php':['tests/Feature/DepositosPlantillaCierreTest.php'],
