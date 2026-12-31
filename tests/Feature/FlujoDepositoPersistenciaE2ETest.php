@@ -473,7 +473,7 @@ test('la fecha del oficio corresponde a Quito al cruzar medianoche UTC y no modi
         ->and($solicitud->getAttributes())->toBe($antes);
 });
 
-test('el oficio autoguarda solo catálogos activos y no permite editar su redacción', function (): void {
+test('Generar PDF guarda solo catálogos activos y no permite editar la redacción del oficio', function (): void {
     configurarR2FalsoParaPruebas();
     foreach (['usuarios.cargos_catalogo' => 'Investigador del proyecto', 'usuarios.instituciones_catalogo' => 'Laboratorio de prueba'] as $tabla => $nombre) {
         \Illuminate\Support\Facades\DB::table($tabla)->updateOrInsert(['nombre' => $nombre], ['activo' => true, 'created_at' => now(), 'updated_at' => now()]);
@@ -489,39 +489,48 @@ test('el oficio autoguarda solo catálogos activos y no permite editar su redacc
         ->set('solicitudCorreo', $depositante->email)
         ->set('solicitudOficio', 'QA-AUTO-001')
         ->assertHasNoErrors()
-        ->assertSet('solicitudCambiosPendientes', false)
+        ->assertSet('solicitudCambiosPendientes', true)
+        ->assertSet('solicitudId', null)
         ->assertSee('Generar PDF')->assertDontSee('Firmar PDF');
+    expect(SolicitudDepositoEloquentModel::where('investigador_id', $depositante->id)->exists())->toBeFalse();
+    $component->call('generarPdfSolicitud')->assertHasNoErrors()
+        ->assertSet('solicitudCambiosPendientes', false);
     $borrador = SolicitudDepositoEloquentModel::where('investigador_id', $depositante->id)->sole();
     expect($component->get('solicitudId'))->toBe((string) $borrador->id)
         ->and($borrador->solicitud_documento_version)->toBe(1);
-    $component->call('visualizarPdfSolicitud')
-        ->assertHasNoErrors()
-        ->assertSet('mostrarVistaPdfSolicitud', true)
+    $component->assertSet('mostrarVistaPdfSolicitud', true)
         ->assertSee('Firmar PDF')->assertDontSee('PDF Generado')
         ->assertSee('PDF completo de la solicitud de depósito')
         ->assertDontSee('Texto del oficio · revisar');
     expect($borrador->fresh()->solicitud_documento_version)->toBe(1);
     $component->set('mostrarVistaPdfSolicitud', false);
     $component->set('solicitudCargo', 'Cargo escrito libremente')
-        ->assertHasErrors('solicitudCargo')->assertSet('solicitudCambiosPendientes', true);
-    $component->set('solicitudNombrePermiso', 'Titular actualizado')->assertHasNoErrors();
-    expect($borrador->fresh()->solicitud_cargo)->toBe('Investigador del proyecto');
+        ->set('solicitudNombrePermiso', 'Titular actualizado')
+        ->set('solicitudGrupo', 'Grupo libre')
+        ->set('solicitudOficio', '')
+        ->assertHasNoErrors()->assertSet('solicitudCambiosPendientes', true)
+        ->assertDontSee('Firmar PDF')->assertSee('Generar PDF')
+        ->call('generarPdfSolicitud')
+        ->assertHasErrors(['solicitudCargo', 'solicitudGrupo', 'solicitudOficio']);
+    expect($borrador->fresh()->solicitud_cargo)->toBe('Investigador del proyecto')
+        ->and($borrador->fresh()->solicitud_nombre_permiso)->toBe('Titular de prueba')
+        ->and($borrador->fresh()->solicitud_documento_version)->toBe(1);
     $component->set('solicitudCargo', 'Investigador del proyecto')
-        ->set('solicitudGrupo', 'Grupo libre')->assertHasErrors('solicitudGrupo');
-    $component->set('solicitudGrupo', 'Macroinvertebrados acuáticos')
-        ->set('solicitudOficio', '')->assertHasErrors('solicitudOficio');
+        ->set('solicitudGrupo', 'Macroinvertebrados acuáticos')
+        ->set('solicitudOficio', 'QA-AUTO-002')
+        ->call('generarPdfSolicitud')->assertHasNoErrors()->assertSee('Firmar PDF');
+    expect($borrador->fresh()->solicitud_documento_version)->toBe(2);
     $antes = $borrador->fresh()->getAttributes();
     expect(fn () => $component->set('solicitudTexto', 'Texto enviado fuera del formulario.'))
         ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
     expect($borrador->fresh()->getAttributes())->toBe($antes);
 });
 
-test('editar un campo sólo muestra sus errores y generar PDF valida la solicitud completa', function (): void {
+test('editar no valida ningún campo y generar PDF valida la solicitud completa', function (): void {
     configurarR2FalsoParaPruebas();
     $depositante = User::factory()->depositante()->create();
     $component = Livewire::actingAs($depositante)->test(RegistroSolicitudDeposito::class)
-        ->set('solicitudCorreo', 'correo incorrecto')->assertHasErrors('solicitudCorreo')
-        ->assertHasNoErrors(['solicitudGrupo', 'solicitudProyecto', 'solicitudOficio'])
+        ->set('solicitudCorreo', 'correo incorrecto')->assertHasNoErrors()
         ->set('solicitudNombrePermiso', 'Titular de prueba')->assertHasNoErrors()
         ->assertSet('solicitudId', null)
         ->call('generarPdfSolicitud')->assertHasErrors(['solicitudCorreo', 'solicitudGrupo', 'solicitudProyecto', 'solicitudOficio']);

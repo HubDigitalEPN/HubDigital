@@ -42,3 +42,21 @@ test('el teclado alcanza una opción fuera de la ventana y la lista bloqueada no
     locked.abrir();
     assert.equal(locked.abierto, false);
 });
+test('seleccionar solo difiere el envío cuando la lista lo solicita', async () => {
+    const anterior = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = () => {};
+    try {
+        for (const opciones of [{}, {diferir: true}]) {
+            const state = lov(opciones);
+            const envios = [];
+            state.$wire.$set = (...args) => envios.push(args);
+            state.abrir();
+            await state.escoger('4');
+            assert.equal(state.abierto, false);
+            assert.deepEqual(envios, [['cargo', '4', !opciones.diferir]]);
+        }
+    } finally {
+        if (anterior === undefined) delete globalThis.requestAnimationFrame;
+        else globalThis.requestAnimationFrame = anterior;
+    }
+});

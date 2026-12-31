@@ -191,7 +191,7 @@ test('los datos del oficio firmado se conservan aunque una petición intente edi
 })->with(['solicitudNombrePermiso', 'solicitudCedula', 'solicitudTipoIdentificacion',
     'solicitudCargo', 'solicitudGrupo', 'solicitudProyecto', 'solicitudInstitucion', 'solicitudCorreo', 'solicitudOficio']);
 
-test('editar oficio no revalida otros campos pero la firma rechaza un catálogo desactivado', function (): void {
+test('editar no guarda el oficio y tanto la generación como la firma rechazan un catálogo desactivado', function (): void {
     configurarR2FalsoParaPruebas();
     $modelo = solicitudColaR2ParaPruebas();
     $usuario = User::findOrFail($modelo->investigador_id);
@@ -199,7 +199,9 @@ test('editar oficio no revalida otros campos pero la firma rechaza un catálogo 
     DB::table('usuarios.instituciones_catalogo')->where('nombre', $modelo->solicitud_institucion)->update(['activo' => false]);
     $componente->set('solicitudOficio', 'QA-VALIDACION-AL-FIRMAR')
         ->assertHasNoErrors()->assertNotDispatched('show-toast');
-    expect($modelo->fresh()->solicitud_oficio)->toBe('QA-VALIDACION-AL-FIRMAR');
+    expect($modelo->fresh()->solicitud_oficio)->toBe($modelo->solicitud_oficio);
+    $componente->call('generarPdfSolicitud')->assertHasErrors('solicitudInstitucion');
+    expect($modelo->fresh()->solicitud_oficio)->toBe($modelo->solicitud_oficio);
     $this->actingAs($usuario)->postJson(route('depositos.solicitud.firmar', $modelo->id), [
         'certificado' => \Illuminate\Http\UploadedFile::fake()->create('certificado.p12', 2, 'application/x-pkcs12'),
         'clave_certificado' => 'clave-falsa-no-utilizada',

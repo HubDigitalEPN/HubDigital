@@ -819,25 +819,69 @@ export async function comprobarUIFocal(caso) {
             input.dispatchEvent(new Event('input',{bubbles:true}));
         };
         const generar=()=>q('[wire\\:click="generarPdfSolicitud"]');
-        if(!generar() || campo('oficio').value || campo('proyecto').value)throw Error('Se requiere un oficio nuevo sin guardar.');
-        checks.inicio=errores().length===0;
-        editar('correo','sin-arroba');
-        campo('correo').blur();
-        await wait(()=>errores().includes('solicitud.correo'));
-        await frame();
-        checks.soloCampo=errores().length===1 && visibles().length===1 && sinAvisos();
-        editar('correo','aun-invalido');
-        generar().focus();
-        generar().click();
-        await wait(()=>errores().includes('solicitud.proyecto') && errores().includes('solicitud.oficio'));
-        await frame();
-        checks.alGenerar=errores().includes('solicitud.correo') && errores().includes('solicitud.cargo') && visibles().length===errores().length;
-        checks.sinDuplicados=sinAvisos();
-        editar('proyecto','Revisión local sin número de oficio');
-        campo('proyecto').blur();
-        await wait(()=>errores().length===0);
-        await frame();
-        checks.correccion=!!generar() && !campo('oficio').value && !q('.hub-request-pdf-frame') && !visibles().length && sinAvisos();
+        const form=q('.hub-request-fields');
+        const wire=Livewire.find(form.closest('[wire\\:id]').getAttribute('wire:id'));
+        if(!generar() || wire.$get('solicitudId') || campo('oficio').value || campo('proyecto').value)throw Error('Se requiere un oficio nuevo sin guardar.');
+        const quieto=()=>new Promise(resolve=>setTimeout(resolve,450));
+        const elegir=async(campo,etiqueta)=>{
+            const boton=q('#lov-solicitud'+campo+'-boton');
+            boton.click();
+            const selector='#'+boton.getAttribute('aria-controls')+'[open] [role=option]';
+            await wait(()=>q(selector));
+            const opcion=all(selector).find(el=>!etiqueta || el.textContent.trim()===etiqueta);
+            const texto=opcion.textContent.trim();
+            opcion.click();
+            await wait(()=>!q(selector) && boton.innerText.trim()===texto);
+            await frame();
+            return document.activeElement===boton;
+        };
+        let envios=0;
+        const soltar=wire.$hook('commit',()=>{envios++});
+        try {
+            checks.inicio=errores().length===0 && all('.hub-request-fields input[wire\\:model]').length===5;
+            for(const clave of ['nombre_permiso','identificacion','proyecto','oficio']){
+                const original=campo(clave).value;
+                editar(clave,'1');
+                editar(clave,original);
+                campo(clave).blur();
+            }
+            editar('correo','sin-arroba');
+            await quieto();
+            const destino=campo('proyecto');
+            destino.focus();
+            await quieto();
+            checks.sinValidarAlEditar=envios===0 && document.activeElement===destino && campo('correo').value==='sin-arroba'
+                && !errores().length && !visibles().length && sinAvisos();
+            const id=campo('identificacion');
+            const pasaporte=await elegir('TipoIdentificacion','Pasaporte') && id.inputMode==='text' && id.maxLength===20;
+            const ruc=await elegir('TipoIdentificacion','RUC') && id.inputMode==='numeric' && id.maxLength===13;
+            const cedula=await elegir('TipoIdentificacion','Cédula') && id.inputMode==='numeric' && id.maxLength===10;
+            await quieto();
+            checks.identificacionLocal=pasaporte && ruc && cedula && !envios && !errores().length;
+            metrics.enviosAlEditar=envios;
+            generar().click();
+            await wait(()=>errores().includes('solicitud.proyecto') && errores().includes('solicitud.oficio'));
+            await frame();
+            checks.alGenerar=envios===1 && errores().includes('solicitud.correo') && errores().includes('solicitud.cargo') && visibles().length===errores().length;
+            checks.sinDuplicados=sinAvisos();
+            const focos=[];
+            for(const lista of ['Cargo','Institucion','Grupo']) focos.push(await elegir(lista));
+            editar('proyecto','Revisión local sin número de oficio');
+            campo('oficio').focus();
+            await quieto();
+            checks.listasLocales=focos.every(Boolean) && envios===1 && document.activeElement===campo('oficio');
+            metrics.enviosAlCorregir=envios-1;
+            if(campo('oficio').value || campo('correo').value!=='sin-arroba') throw Error('Debe mantenerse incompleto el oficio de prueba.');
+            generar().click();
+            await wait(()=>envios===2 && !errores().includes('solicitud.proyecto') && !generar().disabled);
+            await frame();
+            checks.correccion=envios===2 && errores().includes('solicitud.oficio') && errores().includes('solicitud.correo')
+                && !errores().some(k=>['solicitud.cargo','solicitud.institucion','solicitud.grupo'].includes(k))
+                && !wire.$get('solicitudId') && !q('.hub-request-pdf-frame') && sinAvisos();
+            metrics.enviosTotales=envios;
+        } finally {
+            soltar();
+        }
     } else if(caso==='depositos_certificado') {
         const archivo=()=>q('#certificado-solicitud');
         const zona=()=>q('.hub-certificate-drop');

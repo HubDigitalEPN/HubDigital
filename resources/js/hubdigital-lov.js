@@ -36,7 +36,7 @@ export function crearLov(config) {
             if (config.disabled) return;
             if (!config.opciones.some(o => o.valor === valor)) return;
             this.cerrar();
-            await this.$wire.$set(config.campo, valor, true);
+            await this.$wire.$set(config.campo, valor, !config.diferir);
             await this.$nextTick();
             requestAnimationFrame(() => document.getElementById(`lov-${config.campo}-boton`)?.focus({preventScroll: true}));
         },

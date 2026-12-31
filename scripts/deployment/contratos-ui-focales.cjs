@@ -48,7 +48,7 @@ definitions.depositos_validacion_oficio = {
         'Modules/GestionPrestamosRecepciones/app/Presentation/Support/ReglasSolicitudDeposito.php',
         'Modules/GestionPrestamosRecepciones/resources/views/investigador/registro-solicitud-deposito/paso-solicitud.blade.php',
     ],
-    checks: ['inicio', 'soloCampo', 'alGenerar', 'correccion', 'sinDuplicados', 'responsive'],
+    checks: ['inicio', 'sinValidarAlEditar', 'identificacionLocal', 'listasLocales', 'alGenerar', 'correccion', 'sinDuplicados', 'responsive'],
 };
 definitions.depositos_certificado = {
     sources: [
@@ -87,7 +87,8 @@ for (const [id, value] of Object.entries(definitions)) for (const source of valu
 // Huellas compartidas sin convertir cada cambio de otro paso en una revisión del oficio.
 definitions.depositos_validacion_oficio.sources.push(
     'Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/Investigador/RegistroSolicitudDeposito.php',
-    'resources/css/app.css', 'resources/js/hub-notifications.js',
+    'Modules/GestionPrestamosRecepciones/resources/views/components/lov-popup.blade.php',
+    'resources/js/hubdigital-lov.js', 'resources/css/app.css', 'resources/js/hub-notifications.js',
 );
 definitions.depositos_certificado.sources.push('resources/css/app.css');
 definitions.depositos_grilla.sources.push(
