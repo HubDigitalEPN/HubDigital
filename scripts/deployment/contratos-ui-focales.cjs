@@ -43,6 +43,20 @@ definitions.dashboard_depositante = {
     sources: ['resources/views/livewire/dashboard/depositante-panel.blade.php', 'public/css/dashboard-depositante.css'],
     checks: ['indicadores', 'grafico', 'material', 'movimientos', 'accesos', 'ajuste'],
 };
+definitions.depositos_validacion_oficio = {
+    sources: [
+        'Modules/GestionPrestamosRecepciones/app/Presentation/Support/ReglasSolicitudDeposito.php',
+        'Modules/GestionPrestamosRecepciones/resources/views/investigador/registro-solicitud-deposito/paso-solicitud.blade.php',
+    ],
+    checks: ['inicio', 'soloCampo', 'alGenerar', 'correccion', 'sinDuplicados', 'responsive'],
+};
+definitions.depositos_certificado = {
+    sources: [
+        'Modules/GestionPrestamosRecepciones/resources/views/investigador/registro-solicitud-deposito/firma-oficio.blade.php',
+        'resources/js/hubdigital-firmador.js',
+    ],
+    checks: ['foco', 'seleccion', 'arrastre', 'rechazo', 'quitar', 'cancelar', 'responsive'],
+};
 definitions.depositos_grilla = {
     sources: [
         'Modules/GestionPrestamosRecepciones/resources/views/investigador/mis-depositos.blade.php',
@@ -70,6 +84,12 @@ definitions.chat.checks.push('catalogRestore','bothHidden');
 definitions.chat.sources.push('public/pwa-cache.js','public/service-worker.js');
 definitions.laboratorio.sources.push(...['Adrian.jpg','vladimir_carvajal.jpg','David_Donoso_2.jpg','asistente.jpg','edith_montalvo.jpg','Edith_M.jpg','Dayana_T1.jpg','Monica_Guerra.png','Diego_Almeida.png','Michelle_Velez.jpg','Pablo_Arguello.png','Selene_Baez.png'].map(file=>'public/images/laboratorio/equipo/'+file));
 for (const [id, value] of Object.entries(definitions)) for (const source of value.sources) (owner[source] ||= []).push(id);
+// Huellas compartidas sin convertir cada cambio de otro paso en una revisión del oficio.
+definitions.depositos_validacion_oficio.sources.push(
+    'Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/Investigador/RegistroSolicitudDeposito.php',
+    'resources/css/app.css', 'resources/js/hub-notifications.js',
+);
+definitions.depositos_certificado.sources.push('resources/css/app.css');
 definitions.depositos_grilla.sources.push(
     'Modules/GestionPrestamosRecepciones/app/Presentation/Http/Controllers/Investigador/MisDepositos.php',
     'resources/views/components/grid-frame.blade.php', 'resources/views/components/grid-resize.blade.php',

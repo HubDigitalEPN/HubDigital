@@ -17,6 +17,55 @@ function signer(fetch, config = {}) {
     return {state, credentials, certificate, events};
 }
 
+test('el selector y el arrastre comparten el archivo local y solo se envía al firmar', async () => {
+    let enviados = 0;
+    const ui = signer(async (_url, request) => {
+        enviados++;
+        assert.equal(request.body.get('certificado').name, 'nuevo.PFX');
+        return {ok: true, json: async () => ({})};
+    });
+    ui.state.seleccionarCertificado(ui.certificate.files);
+    assert.equal(ui.state.nombreCertificado, 'prueba.p12');
+    const archivos = [new File(['temporal'], 'nuevo.PFX')];
+    ui.state.seleccionarCertificado(archivos, true);
+    assert.equal(ui.certificate.files, archivos);
+    assert.equal(ui.state.tamanoCertificado, '1 KB');
+    assert.equal(ui.credentials.value, '');
+    assert.equal(enviados, 0);
+    ui.credentials.value = 'temporal';
+    await ui.state.firmar();
+    assert.equal(enviados, 1);
+    assert.equal(ui.state.nombreCertificado, '');
+    assert.equal(ui.state.tamanoCertificado, '');
+});
+
+test('un archivo inválido, vacío, demasiado grande o múltiple descarta la selección y nunca se transmite', async () => {
+    const ui = signer(() => assert.fail('No debe enviar credenciales'));
+    for (const archivos of [
+        [new File(['a'], 'texto.txt')], [new File([], 'vacio.pfx')],
+        [new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'grande.p12')],
+        [new File(['a'], 'uno.p12'), new File(['b'], 'dos.pfx')],
+    ]) {
+        ui.state.seleccionarCertificado(archivos, true);
+        assert.ok(ui.state.errorCertificado);
+        assert.equal(ui.certificate.value, '');
+        assert.equal(ui.credentials.value, '');
+        assert.equal(ui.state.nombreCertificado, '');
+        await ui.state.firmar();
+        assert.equal(ui.certificate.focused, true);
+    }
+    ui.state.seleccionarCertificado([new File(['archivo'], 'valido.p12')], true);
+    assert.equal(ui.state.errorCertificado, '');
+    ui.state.estado = 'procesando';
+    ui.state.quitarCertificado();
+    ui.state.seleccionarCertificado([new File(['archivo'], 'distinto.pfx')], true);
+    assert.equal(ui.state.nombreCertificado, 'valido.p12');
+    ui.state.estado = 'listo';
+    ui.state.quitarCertificado();
+    assert.equal(ui.state.nombreCertificado, '');
+    assert.equal(ui.state.tamanoCertificado, '');
+});
+
 test('preparar el original no envia credenciales y espera antes de aceptar la firma', async () => {
     let resolveOriginal, originalRequest, postCalls = 0;
     const ui = signer(async (url, request) => {

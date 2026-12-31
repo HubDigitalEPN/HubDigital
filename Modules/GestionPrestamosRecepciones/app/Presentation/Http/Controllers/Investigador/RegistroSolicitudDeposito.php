@@ -667,7 +667,9 @@ final class RegistroSolicitudDeposito extends Component
         $this->solicitudCorreo = (string) ($model->solicitud_correo ?? $this->solicitudCorreo);
         $this->solicitudOficio = (string) ($model->solicitud_oficio ?? '');
         $this->solicitudCambiosPendientes = ! $oficioCompleto || $identidadActualizada;
-        if ($oficioCompleto) {
+        // Un borrador editable no debe mostrar errores antes de pulsar Generar PDF.
+        // Para firmas existentes se conserva el control de vigencia del catálogo.
+        if ($this->solicitudFirmada) {
             $reglas = $this->reglasSolicitud();
             $valores = [];
             foreach (array_keys($reglas) as $campo) {
@@ -1021,27 +1023,52 @@ final class RegistroSolicitudDeposito extends Component
             ->whereNotNull('solicitud_firmada_en')->exists();
     }
 
+    private const CAMPOS_OFICIO = [
+        'solicitudNombrePermiso', 'solicitudTipoIdentificacion', 'solicitudCedula',
+        'solicitudCargo', 'solicitudGrupo', 'solicitudProyecto', 'solicitudInstitucion',
+        'solicitudCorreo', 'solicitudOficio',
+    ];
+
+    private const MENSAJES_OFICIO = [
+        'required' => 'Campo obligatorio.',
+        'email' => 'Ingresa un correo electrónico válido.',
+        'exists' => 'Selecciona una opción vigente de la lista.',
+        'in' => 'Selecciona una opción de la lista.',
+        'max.string' => 'Usa como máximo :max caracteres.',
+    ];
+
+    public function updating(string $propiedad): void
+    {
+        // Livewire aplica todos los valores de una petición antes de llamar a updated().
+        // No autoguardar un segundo campo que aún no haya pasado su propia regla.
+        if ($this->paso === 0 && in_array($propiedad, self::CAMPOS_OFICIO, true)) {
+            $this->solicitudCamposPendientes[$propiedad] = true;
+            if ($propiedad === 'solicitudTipoIdentificacion') {
+                $this->solicitudCamposPendientes['solicitudCedula'] = true;
+            }
+        }
+    }
+
     /** Autoguarda al salir del campo; nunca conserva una firma para datos modificados. */
     public function updated(string $propiedad): void
     {
-        if ($this->paso !== 0 || ! in_array($propiedad, [
-            'solicitudNombrePermiso', 'solicitudTipoIdentificacion', 'solicitudCedula',
-            'solicitudCargo', 'solicitudGrupo', 'solicitudProyecto', 'solicitudInstitucion',
-            'solicitudCorreo', 'solicitudOficio',
-        ], true)) {
+        if ($this->paso !== 0 || ! in_array($propiedad, self::CAMPOS_OFICIO, true)) {
             return;
         }
+        $this->resetValidation();
         if ($this->solicitudId !== null) {
             $modelo = SolicitudDepositoEloquentModel::query()->whereKey($this->solicitudId)
                 ->where('investigador_id', (string) auth()->id())->firstOrFail();
             abort_unless(in_array($modelo->estado, [EstadoSolicitudDeposito::EnBorrador->value, EstadoSolicitudDeposito::RequiereCorreccion->value], true), 409, 'La solicitud ya fue enviada.');
             if ($modelo->solicitud_firmada_en !== null) {
+                unset($this->solicitudCamposPendientes[$propiedad]);
                 $this->{$propiedad} = (string) $modelo->{Str::snake($propiedad)};
                 $this->addError($propiedad, 'El PDF ya está firmado. Elimina el borrador para cambiar sus datos.');
 
                 return;
             }
             if (! $this->solicitudCambiosPendientes && trim((string) $modelo->{Str::snake($propiedad)}) === trim($this->{$propiedad})) {
+                unset($this->solicitudCamposPendientes[$propiedad]);
                 return;
             }
         }
@@ -1053,27 +1080,22 @@ final class RegistroSolicitudDeposito extends Component
         }
         $this->solicitudFirmada = false;
         $this->solicitudOficioAnteriorFirmado = false;
-        // Una edición sólo informa del campo que acaba de cambiar. Los errores
-        // del formulario completo se calculan al generar o continuar.
-        $this->solicitudCamposPendientes[$propiedad] = true;
-        if ($propiedad === 'solicitudTipoIdentificacion') {
-            $this->solicitudCamposPendientes['solicitudCedula'] = true;
+        // No lanzar una excepción de actualización que interrumpa el clic en
+        // Generar PDF cuando el último blur y el botón llegan en una petición.
+        $validacion = Validator::make([$propiedad => $this->{$propiedad}], [$propiedad => $reglas[$propiedad]], self::MENSAJES_OFICIO);
+        if ($validacion->fails()) {
+            $this->setErrorBag($validacion->errors());
+
+            return;
         }
-        $this->resetValidation();
-        $this->validateOnly($propiedad, $reglas);
         unset($this->solicitudCamposPendientes[$propiedad]);
         if ($this->solicitudTipoIdentificacion === 'ruc'
             && ($this->solicitudIdentificacionConsulta['estado'] ?? null) === 'no_encontrado'
             && $this->solicitudIdentificacionConsultada === ('ruc:'.trim($this->solicitudCedula))) {
             return;
         }
-        $valores = [];
-        foreach (array_keys($reglas) as $campo) {
-            $valores[$campo] = $this->{$campo};
-        }
-        $camposObligatorios = array_diff(array_keys($reglas), ['solicitudTexto']);
-        if ($this->solicitudCamposPendientes === [] && ! $this->getErrorBag()->any() && collect($camposObligatorios)->every(fn ($campo): bool => filled($valores[$campo]))) {
-            $this->persistirDatosSolicitudInicial(app(RegistrarSolicitudDepositoHandler::class), $valores);
+        if ($this->solicitudCamposPendientes === [] && collect(self::CAMPOS_OFICIO)->every(fn ($campo): bool => filled($this->{$campo}))) {
+            $this->persistirDatosSolicitudInicial(app(RegistrarSolicitudDepositoHandler::class), $this->only(array_keys($reglas)));
         }
     }
 
@@ -1122,7 +1144,13 @@ final class RegistroSolicitudDeposito extends Component
 
     public function guardarSolicitudInicial(RegistrarSolicitudDepositoHandler $registrar): void
     {
-        $datos = $this->validate($this->reglasSolicitud());
+        try {
+            $datos = $this->validate($this->reglasSolicitud(), self::MENSAJES_OFICIO);
+        } catch (ValidationException $error) {
+            $this->solicitudCamposPendientes = array_fill_keys($error->validator->errors()->keys(), true);
+            $this->solicitudCambiosPendientes = true;
+            throw $error;
+        }
         $this->consultarIdentificacionOficial();
         if (($this->solicitudIdentificacionConsulta['estado'] ?? null) === 'no_encontrado') {
             throw ValidationException::withMessages(['solicitudCedula' => 'El RUC no consta en la consulta oficial del SRI. Revisa el número.']);
@@ -3931,11 +3959,10 @@ final class RegistroSolicitudDeposito extends Component
      */
     public function render(): View
     {
-        if ($this->getErrorBag()->any()) {
-            if ($this->paso === 0) {
-                $this->dispatch('solicitud-validation-errors');
-            }
-            $this->mostrarToast(implode(' ', array_unique($this->getErrorBag()->all())), 'warning');
+        // Los campos del oficio ya tienen mensajes accesibles junto al control.
+        $avisos = $this->paso === 0 ? $this->errorBagExcept(self::CAMPOS_OFICIO) : $this->getErrorBag();
+        if ($avisos->any()) {
+            $this->mostrarToast(implode(' ', array_unique($avisos->all())), 'warning');
         }
         if ($this->solicitudId !== null && $this->paso > 0 && $this->paso < 9
             && ! $this->solicitudInicialFirmada()) {

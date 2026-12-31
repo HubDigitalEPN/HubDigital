@@ -29,6 +29,7 @@ test('los contratos de depósitos y Pasante seleccionan exclusivamente sus panta
     for(const id of ids) {
         const previstos=shared.includes(id)
             ? (id==='depositos_cerrado' ? shared : [...shared,'recepcion_pwa'])
+            : id==='depositos_firma' ? ['depositos_certificado',id,'depositos_validacion_oficio','editor_wizard']
             : conEditor.includes(id) ? [id,'editor_wizard'] : id==='depositos_contenido' ? ['app_movil',id,'depositos_grilla','recepcion_pwa'] : [id];
         assert.deepEqual(impact.focalScope(ui.definitions[id].sources).sort(),previstos);
         assert.ok(ui.definitions[id].checks.length>=4);

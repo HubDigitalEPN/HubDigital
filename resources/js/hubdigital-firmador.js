@@ -6,6 +6,9 @@ window.hubDigitalFirmador = (config) => ({
     error: '',
     metodo: 'archivo',
     nombreCertificado: '',
+    tamanoCertificado: '',
+    arrastrandoCertificado: false,
+    errorCertificado: '',
     claveVisible: false,
     tokenAlias: '',
     tokenCertificados: [],
@@ -52,11 +55,48 @@ window.hubDigitalFirmador = (config) => ({
         this.$nextTick(() => this.$refs.abrirFirma?.focus());
     },
 
+    seleccionarCertificado(archivos, arrastrado = false) {
+        this.arrastrandoCertificado = false;
+        if (this.estado === 'procesando' || this.metodo !== 'archivo') return;
+        const archivo = archivos?.[0];
+        const problema = archivos?.length !== 1 ? 'Selecciona un solo certificado.'
+            : !/\.(p12|pfx)$/i.test(archivo.name) ? 'El archivo debe tener extensión .p12 o .pfx.'
+            : !archivo.size ? 'El archivo está vacío. Selecciona otro certificado.'
+            : archivo.size > 5 * 1024 * 1024 ? 'El certificado supera el límite de 5 MB.' : '';
+        if (problema) {
+            this.quitarCertificado();
+            this.errorCertificado = problema;
+            return;
+        }
+        // Tanto el selector como el arrastre usan el mismo FileList nativo.
+        // El archivo permanece en el navegador hasta que se pulsa Firmar.
+        if (arrastrado) this.$refs.certificado.files = archivos;
+        if (this.nombreCertificado) this.limpiarClave();
+        this.nombreCertificado = archivo.name;
+        this.tamanoCertificado = archivo.size < 1024 * 1024
+            ? Math.ceil(archivo.size / 1024) + ' KB'
+            : (archivo.size / (1024 * 1024)).toLocaleString('es-EC', {maximumFractionDigits: 2}) + ' MB';
+        this.errorCertificado = '';
+        this.error = '';
+    },
+
+    quitarCertificado() {
+        if (this.estado === 'procesando') return;
+        this.limpiarCamposCredenciales();
+        this.error = '';
+        this.$nextTick(() => this.$refs.certificado?.focus());
+    },
+
     async firmar() {
         if (this.estado === 'procesando' || this.pdfPreparando) return;
         this.error = '';
         const archivo = this.$refs.certificado?.files?.[0];
         let clave = this.$refs.clave?.value ?? '';
+        if (this.metodo === 'archivo' && this.errorCertificado) {
+            this.$refs.certificado?.focus();
+            this.limpiarClave();
+            return;
+        }
         if (this.metodo === 'archivo' && (!archivo || !/\.(p12|pfx)$/i.test(archivo.name))) {
             this.avisarError('Selecciona un certificado .p12 o .pfx.');
             this.limpiarClave();
@@ -131,11 +171,14 @@ window.hubDigitalFirmador = (config) => ({
     },
 
     avisarError(mensaje) {
-        this.error = mensaje;
+        const faltaArchivo = this.metodo === 'archivo' && !this.$refs.certificado?.files?.length;
+        if (faltaArchivo && this.$refs.errorFirma) this.errorCertificado = mensaje;
+        else this.error = mensaje;
         this.$nextTick(() => {
-            const campo = this.metodo === 'archivo' && !this.$refs.certificado?.files?.length ? this.$refs.certificado : this.$refs.clave;
+            const campo = faltaArchivo ? this.$refs.certificado : this.$refs.clave;
             campo?.focus?.();
         });
+        if (this.$refs.errorFirma) return;
         window.dispatchEvent(new CustomEvent('show-toast', {detail: {message: mensaje, variant: 'warning'}}));
     },
 
@@ -208,6 +251,9 @@ window.hubDigitalFirmador = (config) => ({
         this.limpiarClave();
         if (this.$refs.certificado) this.$refs.certificado.value = '';
         this.nombreCertificado = '';
+        this.tamanoCertificado = '';
+        this.arrastrandoCertificado = false;
+        this.errorCertificado = '';
     },
 
     mensajeSeguro(error) {
