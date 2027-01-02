@@ -42,21 +42,52 @@ test('el teclado alcanza una opción fuera de la ventana y la lista bloqueada no
     locked.abrir();
     assert.equal(locked.abierto, false);
 });
-test('seleccionar solo difiere el envío cuando la lista lo solicita', async () => {
+function sinAnimacion(t) {
     const anterior = globalThis.requestAnimationFrame;
     globalThis.requestAnimationFrame = () => {};
-    try {
-        for (const opciones of [{}, {diferir: true}]) {
-            const state = lov(opciones);
-            const envios = [];
-            state.$wire.$set = (...args) => envios.push(args);
-            state.abrir();
-            await state.escoger('4');
-            assert.equal(state.abierto, false);
-            assert.deepEqual(envios, [['cargo', '4', !opciones.diferir]]);
-        }
-    } finally {
+    t.after(() => {
         if (anterior === undefined) delete globalThis.requestAnimationFrame;
         else globalThis.requestAnimationFrame = anterior;
+    });
+}
+
+test('seleccionar solo difiere el envío cuando la lista lo solicita', async t => {
+    sinAnimacion(t);
+    for (const opciones of [{}, {diferir: true}]) {
+        const state = lov(opciones);
+        const envios = [];
+        state.$wire.$set = (...args) => envios.push(args);
+        state.abrir();
+        await state.escoger('4');
+        assert.equal(state.abierto, false);
+        assert.deepEqual(envios, [['cargo', '4', !opciones.diferir]]);
     }
+});
+
+test('al cerrar una lista diferida ya se muestra la nueva opción aunque la lectura de Livewire siga en el valor inicial', async t => {
+    sinAnimacion(t);
+    const state = lov({diferir: true});
+    const envios = [];
+    const cierres = [];
+    let sincronizar;
+    state.$wire.$set = (...args) => envios.push(args);
+    state.$watch = (leer, actualizar) => {
+        assert.equal(leer(), '30');
+        sincronizar = actualizar;
+    };
+    state.init();
+    state.$root = {querySelector: () => ({close: () => cierres.push([state.valor, state.etiqueta, envios.length])})};
+    state.abrir();
+    await state.escoger('4');
+    assert.deepEqual(cierres, [['4', 'Coordinación técnica 4', 1]]);
+    state.abrir();
+    assert.equal(state.activa, 4);
+    state.mover(1);
+    await state.escoger();
+    assert.deepEqual(cierres[1], ['5', 'Coordinación técnica 5', 2]);
+    assert.deepEqual(envios, [['cargo', '4', false], ['cargo', '5', false]]);
+    sincronizar('12');
+    assert.equal(state.etiqueta, 'Coordinación técnica 12');
+    sincronizar('');
+    assert.equal(state.etiqueta, 'Selecciona un cargo');
 });

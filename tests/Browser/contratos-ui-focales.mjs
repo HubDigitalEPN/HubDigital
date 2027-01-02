@@ -823,17 +823,32 @@ export async function comprobarUIFocal(caso) {
         const wire=Livewire.find(form.closest('[wire\\:id]').getAttribute('wire:id'));
         if(!generar() || wire.$get('solicitudId') || campo('oficio').value || campo('proyecto').value)throw Error('Se requiere un oficio nuevo sin guardar.');
         const quieto=()=>new Promise(resolve=>setTimeout(resolve,450));
-        const elegir=async(campo,etiqueta)=>{
-            const boton=q('#lov-solicitud'+campo+'-boton');
+        const elegidas=new Map();
+        const elegir=async(campo,etiqueta,reemplazar=false)=>{
+            const clave='solicitud'+campo;
+            const boton=q('#lov-'+clave+'-boton');
+            const valor=()=>boton.closest('.hub-lov-field').querySelector('input[type=hidden]').value;
+            const anterior=boton.innerText.trim();
+            boton.focus();
             boton.click();
             const selector='#'+boton.getAttribute('aria-controls')+'[open] [role=option]';
             await wait(()=>q(selector));
-            const opcion=all(selector).find(el=>!etiqueta || el.textContent.trim()===etiqueta);
+            const opciones=all(selector);
+            if(reemplazar && !opciones.some(el=>el.ariaSelected==='true' && el.textContent.trim()===anterior)) {
+                throw Error('No se conservó la opción elegida al reabrir '+clave);
+            }
+            const opcion=opciones.find(el=>reemplazar ? el.textContent.trim()!==anterior : !etiqueta || el.textContent.trim()===etiqueta);
+            if(!opcion)throw Error('Falta una opción para probar '+clave);
             const texto=opcion.textContent.trim();
+            let actualizadoAlCerrar=false;
+            boton.addEventListener('focus',()=>{
+                actualizadoAlCerrar=boton.innerText.trim()===texto && valor()===wire.$get(clave);
+            },{once:true});
             opcion.click();
             await wait(()=>!q(selector) && boton.innerText.trim()===texto);
             await frame();
-            return document.activeElement===boton;
+            elegidas.set(clave,{texto,valor:valor()});
+            return actualizadoAlCerrar && document.activeElement===boton && valor()===wire.$get(clave);
         };
         let envios=0;
         const soltar=wire.$hook('commit',()=>{envios++});
@@ -865,7 +880,9 @@ export async function comprobarUIFocal(caso) {
             checks.alGenerar=envios===1 && errores().includes('solicitud.correo') && errores().includes('solicitud.cargo') && visibles().length===errores().length;
             checks.sinDuplicados=sinAvisos();
             const focos=[];
-            for(const lista of ['Cargo','Institucion','Grupo']) focos.push(await elegir(lista));
+            for(const lista of ['Cargo','Institucion','Grupo']){
+                focos.push(await elegir(lista),await elegir(lista,null,true));
+            }
             editar('proyecto','Revisión local sin número de oficio');
             campo('oficio').focus();
             await quieto();
@@ -877,6 +894,8 @@ export async function comprobarUIFocal(caso) {
             await frame();
             checks.correccion=envios===2 && errores().includes('solicitud.oficio') && errores().includes('solicitud.correo')
                 && !errores().some(k=>['solicitud.cargo','solicitud.institucion','solicitud.grupo'].includes(k))
+                && elegidas.size===4 && [...elegidas].every(([clave,seleccion])=>wire.$get(clave)===seleccion.valor
+                    && q('#lov-'+clave+'-valor').innerText.trim()===seleccion.texto)
                 && !wire.$get('solicitudId') && !q('.hub-request-pdf-frame') && sinAvisos();
             metrics.enviosTotales=envios;
         } finally {

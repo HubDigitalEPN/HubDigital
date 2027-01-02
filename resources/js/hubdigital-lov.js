@@ -3,7 +3,14 @@ const normalizar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u03
 export function crearLov(config) {
     return {
         abierto: false, busqueda: '', activa: 0, limite: 20,
-        get valor() { return this.$wire.$get(config.campo) ?? ''; },
+        valorLocal: null,
+        init() {
+            if (!config.diferir) return;
+            const leer = () => this.$wire.$get(config.campo) ?? '';
+            this.valorLocal = leer();
+            this.$watch(leer, valor => { this.valorLocal = valor; });
+        },
+        get valor() { return this.valorLocal ?? this.$wire.$get(config.campo) ?? ''; },
         get etiqueta() { return config.opciones.find(o => o.valor === this.valor)?.etiqueta ?? config.placeholder; },
         get filtradas() {
             const palabras = normalizar(this.busqueda).split(/\s+/).filter(Boolean);
@@ -35,8 +42,17 @@ export function crearLov(config) {
         async escoger(valor = this.filtradas[this.activa]?.valor) {
             if (config.disabled) return;
             if (!config.opciones.some(o => o.valor === valor)) return;
+            if (config.diferir) {
+                // Al cerrar el diálogo, el navegador devuelve el foco al campo.
+                // Su etiqueta y su valor ya deben reflejar la opción elegida.
+                this.valorLocal = valor;
+                this.$wire.$set(config.campo, valor, false);
+                await this.$nextTick();
+                this.cerrar();
+                return;
+            }
             this.cerrar();
-            await this.$wire.$set(config.campo, valor, !config.diferir);
+            await this.$wire.$set(config.campo, valor, true);
             await this.$nextTick();
             requestAnimationFrame(() => document.getElementById(`lov-${config.campo}-boton`)?.focus({preventScroll: true}));
         },
