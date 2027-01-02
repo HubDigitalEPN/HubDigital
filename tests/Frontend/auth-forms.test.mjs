@@ -92,6 +92,70 @@ test('un login fallido deja el formulario listo para verificar sin reiniciar el 
     assert.equal(requests, 1);
 });
 
+test('dos inicializaciones del acceso envían una vez cada verificación y restauran el botón tras un rechazo', async () => {
+    const listeners = [], posts = [], consumed = [], destinations = [];
+    const token = { value: 'primera-verificacion' };
+    const button = { disabled: false, textContent: 'Iniciar Sesión' };
+    const feedback = { hidden: true, setAttribute() {}, append() {} };
+    const attributes = new Map();
+    const form = {
+        id: 'hub-login-form', matches: () => true, action: '/login', dataset: { twoFactorUrl: '/two-factor-challenge' },
+        querySelector: selector => ({
+            '[name="cf-turnstile-response"]': token, '[data-auth-feedback]': feedback,
+        })[selector],
+        querySelectorAll: selector => selector === 'button[type=submit]' ? [button] : [],
+        setAttribute: (name, value) => attributes.set(name, value),
+        removeAttribute: name => attributes.delete(name),
+        dispatchEvent: event => consumed.push(event.type),
+    };
+    const context = {
+        URL, AbortSignal, Event, CustomEvent, location: { origin: 'http://localhost:8000' },
+        document: {
+            addEventListener(type, handler) { if (type === 'submit') listeners.push(handler); },
+            createElement: () => ({}),
+        },
+        FormData: class extends FormData {
+            constructor() { super(); this.append('cf-turnstile-response', token.value); }
+        },
+        fetch: async (_url, { body }) => {
+            posts.push(body.getAll('cf-turnstile-response'));
+            return posts.length === 1
+                ? { ok: false, status: 422, json: async () => ({ errors: { email: ['Acceso rechazado.'] } }) }
+                : { ok: true, json: async () => ({ two_factor: true }) };
+        },
+        CSS: { escape: name => name },
+    };
+    // Dos cargas del módulo comparten el documento, pero no sus variables locales.
+    for (let i = 0; i < 2; i++) {
+        const boot = vm.runInNewContext(source + '\nbootAuthForms', { ...context });
+        boot({ navigate: url => destinations.push(url) });
+    }
+    const send = () => {
+        const event = new Event('submit', { cancelable: true });
+        Object.defineProperty(event, 'target', { value: form });
+        return Promise.all(listeners.map(listener => listener(event)));
+    };
+    await Promise.all([send(), send()]);
+    assert.deepEqual(posts, [['primera-verificacion']]);
+    assert.equal(feedback.textContent, 'Acceso rechazado.');
+    assert.equal(attributes.has('aria-busy'), false);
+    assert.equal(button.textContent, 'Iniciar Sesión');
+    assert.equal(button.disabled, true);
+    assert.deepEqual(consumed, ['hub-turnstile-consumed']);
+    assert.equal(token.value, '');
+    await send();
+    assert.equal(posts.length, 1);
+    token.value = 'nueva-verificacion';
+    button.disabled = false;
+    await send();
+    assert.equal(token.value, '');
+    assert.equal(button.disabled, true);
+    await send(); // La navegación al segundo factor todavía no ha retirado el formulario.
+    assert.deepEqual(posts, [['primera-verificacion'], ['nueva-verificacion']]);
+    assert.deepEqual(destinations, ['http://localhost:8000/two-factor-challenge']);
+    assert.deepEqual(consumed, ['hub-turnstile-consumed']);
+});
+
 test('un formulario anterior retoma la página del middleware sin aceptar destinos externos ni ocultar errores', async () => {
     const origin = 'https://labinvepn.org';
     const htmlResponse = (url, status = 200) => ({

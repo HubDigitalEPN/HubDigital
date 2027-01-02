@@ -41,7 +41,9 @@ export function bootAuthForms(livewire) {
     const pending = new WeakSet();
     document.addEventListener('submit', async event => {
         const form = event.target;
-        if (!form.matches?.('form[data-async-auth]')) return;
+        // Si otra carga del módulo ya atendió el envío, compartir el evento
+        // evita que dos peticiones consuman la misma verificación de Turnstile.
+        if (event.defaultPrevented || !form.matches?.('form[data-async-auth]')) return;
         event.preventDefault();
         const turnstile = form.querySelector('[name="cf-turnstile-response"]');
         if (pending.has(form) || (turnstile && !turnstile.value)) return;
@@ -119,9 +121,9 @@ export function bootAuthForms(livewire) {
             }
             pending.delete(form);
             form.removeAttribute('aria-busy');
-            if (turnstile && !navigating) {
+            if (turnstile) {
                 turnstile.value = '';
-                form.dispatchEvent(new CustomEvent('hub-turnstile-consumed', { bubbles: true }));
+                if (!navigating) form.dispatchEvent(new CustomEvent('hub-turnstile-consumed', { bubbles: true }));
             }
             for (const { button, disabled, text } of buttons) {
                 button.disabled = navigating || (turnstile ? !turnstile.value : disabled);
