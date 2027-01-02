@@ -11,6 +11,7 @@ final readonly class CargarMatrizEspeciesInput
      * @param  string[]  $camposCriticos  Campos que bloquean la carga si faltan
      * @param  string[]  $camposRecomendados  Campos que generan advertencia si faltan
      * @param  array<int, array<string, mixed>>  $registros  Registros de especímenes a cargar
+     * @param  list<int>  $filasExcel  Posiciones originales, sin las filas de guía
      */
     public function __construct(
         public string $solicitudId,
@@ -18,5 +19,6 @@ final readonly class CargarMatrizEspeciesInput
         public array $camposCriticos,
         public array $camposRecomendados,
         public array $registros,
+        public array $filasExcel = [],
     ) {}
 }

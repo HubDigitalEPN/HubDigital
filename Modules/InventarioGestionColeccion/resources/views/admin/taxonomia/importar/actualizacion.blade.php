@@ -24,14 +24,14 @@
                 <div class="flex items-start gap-2" data-catalogo-control-fila>
                     <div class="min-w-0 flex-1" data-catalogo-control data-hub-apex-field>
                         <label for="matriz-catalogo-archivo" data-hub-apex-label>Matriz Excel o CSV</label>
-                        <div class="flex h-12 min-w-0 items-center gap-2 px-2 focus-within:outline-2 focus-within:outline-science-blue"
+                        <div class="hub-file-picker hub-file-picker--compact"
                             data-hub-apex-control @error('archivo') aria-invalid="true" @enderror>
                             <input id="matriz-catalogo-archivo" type="file" wire:model="archivo" class="sr-only"
                                 accept=".xlsx,.xls,.csv,.txt" aria-label="Matriz del catálogo" aria-required="true"
                                 aria-describedby="matriz-catalogo-seleccion @error('archivo') matriz-catalogo-error @enderror"
                                 @error('archivo') aria-invalid="true" @enderror />
-                            <label for="matriz-catalogo-archivo" class="inline-flex shrink-0 cursor-pointer items-center gap-2 font-semibold text-science-blue">
-                                <flux:icon name="paper-clip" class="size-4" aria-hidden="true" />
+                            <label for="matriz-catalogo-archivo" class="hub-file-picker__hit inline-flex shrink-0 items-center gap-2">
+                                <flux:icon name="arrow-up-tray" class="hub-file-picker__icon" aria-hidden="true" />
                                 Elegir archivo
                             </label>
                             <span id="matriz-catalogo-seleccion" role="status" class="min-w-0 truncate text-sm text-text-secondary"

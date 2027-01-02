@@ -5,12 +5,67 @@ declare(strict_types=1);
 namespace Modules\GestionPrestamosRecepciones\Infrastructure\Services;
 
 use App\Models\User;
+use App\Services\IA\AgenteHibrido;
+use App\Services\IA\ClienteOpenAI;
 use App\Support\PortalCopy;
 use Illuminate\Support\Str;
 
 /** Orientación local por intención, conversación y estado real del expediente. */
 final class AsistenteDocumentalDepositos
 {
+    private const AUTORIZACION = 'En la autorización de recolección del MAE revisa el número de autorización, el titular y su organización, el proyecto, los grupos biológicos autorizados, las fechas de vigencia y la firma del emisor.';
+    private const MOVILIZACION = 'En el permiso o guía de movilización revisa el número de la guía, la autorización de recolección relacionada, la vigencia, el origen y destino del traslado y los códigos de las muestras.';
+
+    private function orientarPermisos(string $pregunta, array $historial, array $requeridos, bool $cartaRequerida, bool $interpretar): ?string
+    {
+        $movilizacion = (bool) preg_match('/moviliz|guia|traslado/', $pregunta);
+        $autorizacion = (bool) preg_match('/autoriz|recolecci/', $pregunta);
+        $permiso = (bool) preg_match('/\bpermisos?\b/', $pregunta);
+        $mae = (bool) preg_match('/\b(?:mae|maate)\b/', $pregunta);
+        $seguimiento = (bool) preg_match('/\b(?:incluir|contener|tener|llevar|decir|constar|compuest\w*|compon\w*|datos|requisitos|partes)\b/', $pregunta);
+        if (preg_match('/carta|justific|motivos/', $pregunta)) return null;
+        $pideGuia = in_array('Copia del permiso de movilización', $requeridos, true);
+        $pideAutorizacion = in_array('Copia de la autorización de recolección (MAE)', $requeridos, true);
+        if (! $movilizacion && ! $autorizacion && ! $mae && ! $permiso && $seguimiento
+            && preg_match('/^(?:y |que |como |cuales |el |la )/', trim($pregunta, ' ¿¡'))) {
+            foreach (array_reverse($historial) as $mensaje) {
+                if (($mensaje['rol'] ?? '') !== 'usuario') continue;
+                $anterior = $this->normalizar((string) ($mensaje['texto'] ?? ''));
+                if (preg_match('/carta|justific|motivos/', $anterior)) return null;
+                $movilizacion = (bool) preg_match('/moviliz|guia|traslado/', $anterior);
+                $autorizacion = (bool) preg_match('/autoriz|recolecci|mae|maate/', $anterior);
+                $permiso = (bool) preg_match('/\bpermisos?\b/', $anterior);
+                break;
+            }
+        }
+        if (! $movilizacion && ! $autorizacion && ! $mae && ! $permiso) return null;
+        if (! $movilizacion && ! $autorizacion) {
+            // El modelo aclara a qué permiso se refiere. El contenido sale de las ayudas del expediente.
+            $tema = null;
+            if ($interpretar && $pideGuia && $pideAutorizacion && app()->bound('config')) {
+                $tema = app(AgenteHibrido::class)->seleccionar($pregunta, [
+                    'recoleccion' => 'autorización de recolección del MAE',
+                    'movilizacion' => 'permiso o guía de movilización',
+                    'ambos' => 'los dos documentos o un permiso sin especificar',
+                ], array_column(array_filter($historial, fn ($m) => ($m['rol'] ?? '') === 'usuario'), 'texto'), priorizarOpenAI: true);
+            }
+            $movilizacion = $pideGuia && ($tema !== null ? $tema !== 'recoleccion' : ($permiso || ! $pideAutorizacion));
+            $autorizacion = $tema !== 'movilizacion' && ($pideAutorizacion || ! $movilizacion);
+        }
+        $partes = [];
+        if ($autorizacion) $partes[] = self::AUTORIZACION;
+        if ($movilizacion) $partes[] = self::MOVILIZACION;
+        if ($cartaRequerida) {
+            $partes[] = 'En tu expediente se solicita una carta de justificación. Estos permisos no sustituyen la carta.';
+        } elseif ($pideAutorizacion && $pideGuia) {
+            $partes[] = 'Adjunta dos PDF separados, uno por casilla. Conserva todas las páginas y la firma digital de cada original. El límite es de 10 MB por archivo.';
+        } else {
+            $partes[] = 'Si tu expediente lo solicita, adjunta el PDF completo en su casilla, con la firma digital original y un tamaño máximo de 10 MB.';
+        }
+
+        return implode("\n\n", $partes);
+    }
+
     /** @param list<string> $requeridos @param list<array{rol:string,texto:string}> $historial */
     public function responder(string $pregunta, array $requeridos, array $historial = [], array $contexto = [], bool $interpretarConModelo = true): string
     {
@@ -66,6 +121,13 @@ final class AsistenteDocumentalDepositos
             return $requeridos === [] ? 'En este paso no figuran archivos externos requeridos.' : 'Todos los archivos requeridos figuran cargados. La carga por sí sola no acredita que sus firmas y contenido hayan sido aprobados. Consulta el resultado de cada casilla y pulsa «Validar documentos» cuando esté habilitado.';
         }
 
+        if (preg_match('/que (?:documentos|archivos|pdf) (?:debo |tengo que )?(?:subir|adjuntar|cargar)/', $normal)) {
+            return $requeridos === [] ? 'En este paso no figuran archivos externos requeridos.'
+                : "Adjunta un PDF completo por cada casilla de tu expediente.\n".$lista;
+        }
+        $permisos = $this->orientarPermisos($normal, $historial, $requeridos, $cartaRequerida, $interpretarConModelo);
+        if ($permisos !== null) return $permisos;
+
         $tema = $normal;
         if (preg_match('/^(y\b|como (la|lo|las|los)\b|que debe (incluir|decir)|que (significa|es) eso)/', $normal)) {
             foreach (array_reverse(array_slice($historial, -6)) as $mensaje) {
@@ -78,22 +140,20 @@ final class AsistenteDocumentalDepositos
             || ($cartaRequerida && preg_match('/carta|no tengo|sin permiso/', $tema))) {
             return "La carta de justificación explica el origen del material y la ausencia de permisos. Puedes organizarla así:\n• Fecha y destinatario.\n• Titular e identificación, institución si corresponde y proyecto.\n• Procedencia de los especímenes y explicación concreta.\n• Documentos o antecedentes que respaldan lo indicado.\n• Nombre y firma de quien justifica.\nExporta el documento completo a PDF y súbelo en la casilla de justificación. No inventes permisos ni hechos.";
         }
-        if (preg_match('/autoriz|recolecci|mae|maate/', $tema)) {
-            return 'La autorización de recolección identifica al titular, proyecto, número y vigencia. Debe subirse completa en la casilla de autorización cuando sea requerida. '.($cartaRequerida ? 'En tu selección actual se requiere una carta de justificación; la autorización no sustituye esa carta.' : 'Su contenido y firma se verifican individualmente.');
-        }
-        if (preg_match('/moviliz|guia|traslado/', $tema)) {
-            return 'La guía o permiso de movilización respalda el traslado e identifica origen, destino, fechas y autorización relacionada. Súbelo completo en su casilla si figura entre los archivos requeridos. '.($cartaRequerida ? 'Tu selección actual pide una carta de justificación.' : 'Su contenido y firma se verifican individualmente.');
-        }
         if (preg_match('/cesion|donacion/', $tema)) return 'La carta de cesión identifica a quien dona, el material, su origen y la voluntad de cederlo a la colección; incluye fecha y firma. Se adjunta cuando esa casilla figure en los documentos requeridos de una donación.';
         if (preg_match('/procedencia|origen/', $tema)) return 'El documento de procedencia explica de dónde proviene el material y quién lo entrega, con referencia al proyecto y antecedentes disponibles. Adjunta el PDF completo en la casilla que pide procedencia; una guía o autorización es un documento distinto.';
         if (preg_match('/delegaci|tercero|representante/', $tema)) return 'La carta de delegación identifica a quien delega y a la persona autorizada, explica para qué trámite se delega e incluye fecha y firma. Se adjunta únicamente cuando el expediente la requiera.';
         if (preg_match('/^gracias[!. ]*$/', $normal)) return 'Con gusto. Puedes seguir preguntándome por los documentos de este expediente.';
 
-        if ($interpretarConModelo) {
-            $general = app(\App\Services\IA\AgenteHibrido::class)->conversar($pregunta,
+        if ($interpretarConModelo && ClienteOpenAI::habilitado()) {
+            $general = app(AgenteHibrido::class)->conversar($pregunta,
                 array_column(array_filter($historial, static fn ($m): bool => is_array($m) && ($m['rol'] ?? '') === 'usuario'), 'texto'),
-                'Chat de ayuda documental. Documentos requeridos en este paso: '.$lista.'. La respuesta es orientación; nunca equivale a aprobar contenido ni firmas.');
+                'Chat de ayuda documental. Documentos requeridos en este paso: '.$lista.".\n"
+                .self::AUTORIZACION."\n".self::MOVILIZACION."\n"
+                .'Se carga un PDF completo por casilla, hasta 10 MB por archivo. Cada documento y su firma se validan por separado. Distingue lo exigido en este expediente de la orientación sobre otros documentos. La respuesta nunca equivale a una aprobación.',
+                priorizarOpenAI: true);
             if ($general !== null) return $general;
+        } elseif ($interpretarConModelo) {
             $preguntas = [
                 'carta' => '¿Cómo redacto mi carta de justificación?',
                 'recoleccion' => '¿Qué autorización de recolección debo subir?',

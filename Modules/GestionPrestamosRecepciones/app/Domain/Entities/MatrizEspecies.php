@@ -190,6 +190,93 @@ final class MatrizEspecies
         }
     }
 
+    /**
+     * Un lote puede incluir varios taxones y un taxón puede estar en distintos lotes.
+     * Sin código solo se comparan filas completas, nunca el nombre por sí solo.
+     *
+     * @param  list<int>  $filasExcel
+     */
+    public function validarRegistrosUnicos(array $filasExcel = [], array $nombresPropuestos = []): void
+    {
+        $vistos = [];
+        $i = 0;
+        foreach ($this->registros as $id => $registro) {
+            $datos = $registro->datosDwC();
+            $fila = $filasExcel[$i] ?? ($i + 1);
+            $original = $registro->nombreCientifico();
+            $efectivo = $nombresPropuestos[$id] ?? $registro->nombreCorregido() ?? $original;
+            // Conservar una corrección anterior no debe ocultar una copia de la fila original.
+            foreach (array_unique([$original, $efectivo]) as $nombre) {
+                $datos['scientificName'] = $nombre;
+                $clave = EsquemaMatriz::claveRegistro($datos);
+                if (isset($vistos[$clave]) && $vistos[$clave] !== $fila) {
+                    $codigo = trim((string) ($datos['recordNumber'] ?? ''));
+                    $detalle = $codigo === '' ? 'Se repiten los datos del registro' : "Se repite el taxón {$nombre} en el código de campo {$codigo}";
+                    $origen = $filasExcel === [] ? 'los registros' : 'las filas del Excel';
+                    throw new \DomainException("Registro duplicado en {$origen} {$vistos[$clave]} y {$fila}. {$detalle}. Corrige la matriz y vuelve a cargarla.");
+                }
+                $vistos[$clave] = $fila;
+            }
+            $i++;
+        }
+    }
+
+    /** @return array<string, string> Huella de cada fila aportada => ID del registro. */
+    public function huellasDeOrigen(): array
+    {
+        $huellas = [];
+        foreach ($this->registros as $id => $registro) {
+            if ($registro->datosDwC() !== []) {
+                $huellas[EsquemaMatriz::huellaDeOrigen($registro->datosDwC())] = $id;
+            }
+        }
+
+        return $huellas;
+    }
+
+    /**
+     * Conserva las filas idénticas, incluida su revisión, en el orden del nuevo archivo.
+     * Devuelve true cuando tampoco cambió el conjunto de columnas ni se eliminaron filas.
+     */
+    public function conservarCoincidencias(self $anterior): bool
+    {
+        if ($anterior->solicitudId !== $this->solicitudId || $anterior->tipoTramite !== $this->tipoTramite) {
+            return false;
+        }
+
+        $huella = static function (RegistroEspecimen $registro): string {
+            $datos = $registro->datosDwC() + ['scientificName' => $registro->nombreCientifico()];
+            ksort($datos);
+
+            return hash('sha256', json_encode($datos, JSON_THROW_ON_ERROR));
+        };
+        $indice = [];
+        foreach ($anterior->registros as $id => $registro) {
+            $indice[$huella($registro)] = $id;
+        }
+
+        $filas = [];
+        $sinCambios = count($anterior->registros) === count($this->registros)
+            && $anterior->camposDwCPresentes == $this->camposDwCPresentes;
+        foreach ($this->registros as $id => $registro) {
+            $clave = $huella($registro);
+            if (isset($indice[$clave])) {
+                $id = $indice[$clave];
+                $filas[$id] = $anterior->registros[$id];
+                unset($indice[$clave]);
+            } else {
+                $filas[$id] = $registro;
+                $sinCambios = false;
+            }
+        }
+        $this->registros = $filas;
+        if (! $sinCambios) {
+            $this->recalcularEstadoMatriz();
+        }
+
+        return $sinCambios;
+    }
+
     public function incorporarPermisosDelExpediente(?string $recoleccion, ?string $movilizacion): bool
     {
         $recoleccion = trim($recoleccion ?? '') ?: 'No aplica — expediente justificado';
@@ -254,6 +341,7 @@ final class MatrizEspecies
         $registro = $this->obtenerRegistroOFallar($registroId);
         $especieOriginal = $registro->nombreCientifico();
 
+        $this->validarRegistrosUnicos(nombresPropuestos: [$registroId => $especieCorregida]);
         $registro->aceptarCorreccion($especieCorregida);
 
         $this->events[] = new SugerenciaTaxonomicaAceptada(

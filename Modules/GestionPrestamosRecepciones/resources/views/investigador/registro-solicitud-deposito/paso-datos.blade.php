@@ -1,5 +1,5 @@
 @php $soloEdicionDeTextos = $soloEdicionDeTextos ?? false; @endphp
-<div class="space-y-3">
+<div class="space-y-3" @unless($soloEdicionDeTextos) x-data="hubEditorDatoDeposito" @endunless>
     <h2 class="text-sm font-semibold text-blue-navy">Datos de la solicitud</h2>
 
     <div class="overflow-hidden rounded-xl border border-science-blue/25 bg-surface shadow-sm">
@@ -23,7 +23,7 @@
                 </dt>
                 @unless($soloEdicionDeTextos)
                     <dd @class(['text-sm', 'italic text-error' => trim($cargoConsultor) === '', 'text-text-primary' => trim($cargoConsultor) !== ''])>{{ trim($cargoConsultor) === '' ? 'Falta ingresar' : $cargoConsultor }}</dd>
-                    <button type="button" wire:click="abrirEditorManual('Cargo')" class="mt-1 flex cursor-pointer items-center gap-1 text-xs text-science-blue after:absolute after:inset-0"><flux:icon name="pencil-square" class="size-3" />{{ trim($cargoConsultor) === '' ? 'Ingresar manualmente' : 'Editar' }}</button>
+                    <button type="button" data-editor-dato="Cargo" x-on:click="abrirDato('Cargo', @js(collect($cargosCatalogo)->first(fn ($cargo) => mb_strtolower($cargo) === mb_strtolower($cargoConsultor)) ?? $cargoConsultor))" class="mt-1 flex cursor-pointer items-center gap-1 text-xs text-science-blue after:absolute after:inset-0"><flux:icon name="pencil-square" class="size-3" />{{ trim($cargoConsultor) === '' ? 'Ingresar manualmente' : 'Editar' }}</button>
                 @endunless
             </div>
             <div @class(['relative bg-white p-2.5', 'border border-error' => !$soloEdicionDeTextos && trim($institucionConsultor) === ''])>
@@ -33,7 +33,7 @@
                 </dt>
                 @unless($soloEdicionDeTextos)
                     <dd @class(['text-sm', 'italic text-error' => trim($institucionConsultor) === '', 'text-text-primary' => trim($institucionConsultor) !== ''])>{{ trim($institucionConsultor) === '' ? 'Falta ingresar' : $institucionConsultor }}</dd>
-                    <button type="button" wire:click="abrirEditorManual('Institución')" class="mt-1 flex cursor-pointer items-center gap-1 text-xs text-science-blue after:absolute after:inset-0"><flux:icon name="pencil-square" class="size-3" />{{ trim($institucionConsultor) === '' ? 'Ingresar manualmente' : 'Editar' }}</button>
+                    <button type="button" data-editor-dato="Institución" x-on:click="abrirDato('Institución', @js($institucionConsultor))" class="mt-1 flex cursor-pointer items-center gap-1 text-xs text-science-blue after:absolute after:inset-0"><flux:icon name="pencil-square" class="size-3" />{{ trim($institucionConsultor) === '' ? 'Ingresar manualmente' : 'Editar' }}</button>
                 @endunless
             </div>
         </dl>
@@ -130,7 +130,7 @@
                         <button type="button" wire:click="volverAPasoCompletado(3)" class="mt-2 cursor-pointer text-xs text-science-blue after:absolute after:inset-0">Cambiar en Origen</button>
                     @elseif($esFaltante)
                         <button
-                            type="button" wire:click="abrirEditorManual('{{ $campo }}')"
+                            type="button" data-editor-dato="{{ $campo }}" x-on:click="abrirDato(@js($campo), @js($valor))"
                             class="mt-2 flex items-center gap-1 text-xs font-medium text-science-blue hover:text-science-blue/70 transition-colors cursor-pointer after:absolute after:inset-0"
                         >
                             <flux:icon name="pencil-square" class="size-3" />
@@ -138,7 +138,7 @@
                         </button>
                     @else
                         <button
-                            type="button" wire:click="abrirEditorManual('{{ $campo }}')"
+                            type="button" data-editor-dato="{{ $campo }}" x-on:click="abrirDato(@js($campo), @js($valor))"
                             class="mt-2 flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary transition-colors cursor-pointer after:absolute after:inset-0"
                         >
                             <flux:icon name="pencil-square" class="size-3" />
@@ -153,35 +153,43 @@
 
     @unless($soloEdicionDeTextos)
     <flux:modal name="editar-dato-deposito" class="w-full max-w-md" aria-labelledby="titulo-editor-dato-deposito">
-        @if($campoEditorManual !== '')
-            <div class="space-y-4">
-                <div>
-                    <flux:heading size="lg" level="2" id="titulo-editor-dato-deposito">{{ $campoEditorManual }}</flux:heading>
-
+        <div class="space-y-4" id="editor-dato-deposito">
+            <flux:heading size="lg" level="2" id="titulo-editor-dato-deposito" x-text="campoActivo" />
+            @foreach([
+                'Cargo' => [$cargosCatalogo, 'Selecciona un cargo'],
+                'Institución' => [$institucionesCatalogo, 'Selecciona una institución'],
+                'Grupo Animal' => [array_column($catalogoGrupos, 'nombre'), 'Selecciona un grupo'],
+                'Provincia' => [array_column($provinciasCatalogo, 'nombre'), 'Selecciona una provincia'],
+            ] as $nombreLista => [$opcionesLista, $mensajeLista])
+                <template x-if="campoActivo === @js($nombreLista)">
+                    <x-gestionprestamosrecepciones::lov-popup campo="valorEditorManual" :label="$nombreLista"
+                        :opciones="$opcionesLista" :contexto="$nombreLista" :placeholder="$mensajeLista" :diferir="true" />
+                </template>
+            @endforeach
+            <template x-if="campoActivo === 'Localidad'">
+                <x-gestionprestamosrecepciones::lov-popup campo="valorEditorManual" label="Localidad (opcional)"
+                    :opciones="['' => 'Sin localidad (opcional)'] + (filled($datosExtraidos['Localidad'] ?? null) ? [$datosExtraidos['Localidad'] => $datosExtraidos['Localidad']] : [])"
+                    :required="false" :contexto="$provincia" busqueda-remota="buscarLocalidadesDatoLov" placeholder="Selecciona una localidad" />
+            </template>
+            <template x-if="campoActivo && !lista">
+                <flux:field>
+                    <flux:label x-text="campoActivo" />
+                    <flux:input wire:model="valorEditorManual" x-bind:type="cantidad ? 'number' : 'text'"
+                        x-bind:min="cantidad ? 1 : null" x-bind:step="cantidad ? 1 : null"
+                        x-bind:max="cantidad ? {{ \Modules\GestionPrestamosRecepciones\Domain\Services\ReglaCantidadesMaterial::MAXIMO }} : null"
+                        placeholder="Ingresa el dato" autofocus />
+                </flux:field>
+            </template>
+            @error('valorEditorManual')
+                <div wire:key="error-dato-{{ $campoEditorManual }}" data-hub-inline-feedback x-show="campoActivo === @js($campoEditorManual)">
+                    <flux:error name="valorEditorManual" />
                 </div>
-                <div>
-                    @if($campoEditorManual === 'Cargo')
-                        <x-gestionprestamosrecepciones::lov-popup campo="valorEditorManual" label="Cargo" :valor="$valorEditorManual" :opciones="$cargosCatalogo" :contexto="$campoEditorManual" placeholder="Selecciona un cargo" />
-                    @elseif($campoEditorManual === 'Institución')
-                        <x-gestionprestamosrecepciones::lov-popup campo="valorEditorManual" label="Institución" :valor="$valorEditorManual" :opciones="$institucionesCatalogo" :contexto="$campoEditorManual" placeholder="Selecciona una institución" />
-                    @elseif($campoEditorManual === 'Grupo Animal')
-                        <x-gestionprestamosrecepciones::lov-popup campo="valorEditorManual" label="Grupo Animal" :valor="$valorEditorManual" :opciones="array_column($catalogoGrupos, 'nombre')" :contexto="$campoEditorManual" placeholder="Selecciona un grupo" />
-                    @elseif($campoEditorManual === 'Provincia')
-                        <x-gestionprestamosrecepciones::lov-popup campo="valorEditorManual" label="Provincia" :valor="$valorEditorManual" :opciones="array_column($provinciasCatalogo, 'nombre')" :contexto="$campoEditorManual" placeholder="Selecciona una provincia" />
-                    @elseif($campoEditorManual === 'Localidad')
-                        <x-gestionprestamosrecepciones::lov-popup campo="valorEditorManual" label="Localidad (opcional)" :valor="$valorEditorManual"
-                            :opciones="['' => 'Sin localidad (opcional)'] + $localidadesCatalogo" :required="false"
-                            :contexto="$provincia" busqueda-remota="buscarLocalidadesDatoLov" placeholder="Selecciona una localidad" />
-                    @else
-                        <flux:input wire:model="valorEditorManual" :label="$campoEditorManual" :type="in_array($campoEditorManual, ['N.º Individuos', 'N.º Morfoespecies', 'N.º Lotes']) ? 'number' : 'text'" :min="in_array($campoEditorManual, ['N.º Individuos', 'N.º Morfoespecies', 'N.º Lotes']) ? 1 : null" :max="in_array($campoEditorManual, ['N.º Individuos', 'N.º Morfoespecies', 'N.º Lotes']) ? \Modules\GestionPrestamosRecepciones\Domain\Services\ReglaCantidadesMaterial::MAXIMO : null" :step="in_array($campoEditorManual, ['N.º Individuos', 'N.º Morfoespecies', 'N.º Lotes']) ? 1 : null" placeholder="Ingresa el dato" autofocus />
-                    @endif
-                </div>
-                <div class="flex justify-end gap-2">
-                    <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>
-                    <flux:button variant="primary" wire:click="guardarEditorManual" wire:loading.attr="disabled" wire:target="guardarEditorManual">Guardar</flux:button>
-                </div>
+            @enderror
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>
+                <flux:button variant="primary" wire:click="guardarEditorManual" wire:loading.attr="disabled" wire:target="guardarEditorManual">Guardar</flux:button>
             </div>
-        @endif
+        </div>
     </flux:modal>
     @endunless
 

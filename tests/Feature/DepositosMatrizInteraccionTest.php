@@ -62,3 +62,27 @@ test('los botones renderizados de la matriz conservan argumentos ejecutables y e
         ->and($dom->getElementsByTagName('script')->length)->toBe(0);
     expect($acciones)->toContain('eliminarMatriz');
 });
+
+test('el informe detalla la revisión completa, el motivo curatorial y la recarga sin copias', function (): void {
+    $vista = 'gestionprestamosrecepciones::investigador.registro-solicitud-deposito.paso-matriz';
+    $datos = [
+        'matrizId' => 'matriz', 'archivoMatrizNombre' => 'lotes.xlsx', 'totalRegistros' => 2,
+        'camposDwCRecomendadosFaltantes' => ['taxonID'], 'fuenteMatriz' => 'excel', 'matrizSinCambios' => true,
+        'estadosRegistros' => [
+            'uno' => ['filaExcel' => 4, 'catalogoId' => 'LOTE-42', 'especieIngresada' => 'Atta cephalotes',
+                'especieCorregida' => null, 'estado' => 'Validado Técnicamente', 'individuos' => 6],
+            'dos' => ['filaExcel' => 8, 'catalogoId' => 'LOTE-51', 'especieIngresada' => 'Atta', 'rango' => 'genus',
+                'especieCorregida' => null, 'estado' => 'Validación Manual por Curaduría',
+                'motivoJustificacion' => \Modules\GestionPrestamosRecepciones\Domain\Entities\RegistroEspecimen::MOTIVO_REVISION_IDENTIFICACION_PARCIAL],
+        ],
+    ];
+    $html = view($vista, $datos)->render();
+    expect($html)->toContain('Validación automática completa', '2 de 2 registros revisados', 'sin agregar copias',
+        'No se encontraron duplicados', 'Fila 4', 'LOTE-42', '6 individuos', 'Fila 8', 'LOTE-51',
+        'La identificación llega hasta el género', 'taxonID', 'Puedes continuar sin ellos');
+    $datos['estadosRegistros']['uno']['advertencias'] = [['campo' => 'month', 'mensaje' => 'Mes inválido']];
+    expect(view($vista, $datos)->render())->toContain('completa con observaciones', 'Mes inválido');
+    $datos['errorMatriz'] = 'Registro duplicado en las filas del Excel 4 y 6.';
+    expect(view($vista, $datos)->render())->toContain('Matriz guardada anteriormente', 'Registro duplicado')
+        ->not->toContain('Validación automática completa', 'No se encontraron duplicados');
+});

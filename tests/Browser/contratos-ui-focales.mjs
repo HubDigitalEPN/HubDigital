@@ -942,10 +942,10 @@ export async function comprobarUIFocal(caso) {
         const grupo = componente.$get('solicitudGrupo');
         checks.grupoDeclarado = ['Macroinvertebrados acuáticos', 'Invertebrados terrestres'].includes(grupo)
             && resumen().querySelector('p').textContent.trim() === grupo;
-        checks.catalogo = !resumen().querySelector('button[wire\\:click]');
+        checks.catalogo = !resumen().querySelector('button[wire\\:click], [data-editor-dato]');
     } else if(caso==='depositos_selector_anidado') {
         const button=label=>all('button').find(x=>x.textContent.trim()===label);
-        const editorButton=all('button').find(x=>x.getAttribute('wire:click')==="abrirEditorManual('Grupo Animal')");
+        const editorButton=q('[data-editor-dato="Grupo Animal"]');
         if(!editorButton)throw Error('No existe el editor del grupo animal');
         editorButton.click();await wait(()=>q('dialog[data-modal="editar-dato-deposito"][open]'));
         q('#lov-valorEditorManual-boton').click();await wait(()=>q('#lov-valorEditorManual-dialogo[open]'));
@@ -958,13 +958,34 @@ export async function comprobarUIFocal(caso) {
         checks.focus=document.activeElement?.id==='lov-valorEditorManual-boton';
         button('Guardar').click();await wait(()=>!q('dialog[data-modal="editar-dato-deposito"][open]'));
         checks.saved=all('dd,p').some(x=>x.textContent.trim()==='Insectos');
-        all('button').find(x=>x.getAttribute('wire:click')==="abrirEditorManual('Grupo Animal')").click();await wait(()=>q('dialog[data-modal="editar-dato-deposito"][open]'));
+        q('[data-editor-dato="Grupo Animal"]').click();await wait(()=>q('dialog[data-modal="editar-dato-deposito"][open]'));
         q('#lov-valorEditorManual-boton').click();await wait(()=>q('#lov-valorEditorManual-dialogo[open]'));
         const search=q('#lov-valorEditorManual-buscar');search.value='Insectos';search.dispatchEvent(new Event('input',{bubbles:true}));await frame();
         search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
         await wait(()=>!q('#lov-valorEditorManual-dialogo[open]'));
         checks.keyboardKeepsEditor=!!q('dialog[data-modal="editar-dato-deposito"][open]') && q('#lov-valorEditorManual-valor')?.textContent==='Insectos';
         button('Guardar').click();await wait(()=>!q('dialog[data-modal="editar-dato-deposito"][open]'));
+    } else if (caso === 'depositos_informe_matriz') {
+        await wait(() => q('[data-informe-matriz] [role="status"]'));
+        const informe = q('[data-informe-matriz]'), resumen = informe.querySelector('[role="status"]');
+        const filas = all('[data-informe-matriz] [wire\\:key^="matriz-estado-"]');
+        const totales = [...resumen.querySelectorAll('dd')].map(el => Number(el.textContent.trim()));
+        checks.validacion = resumen.innerText.includes('Validación automática completa')
+            && resumen.innerText.includes(filas.length + ' de ' + filas.length + ' registros revisados')
+            && resumen.innerText.includes('No se encontraron duplicados');
+        checks.conteos = filas.length > 0 && totales.length === 3 && totales.reduce((a, b) => a + b, 0) === filas.length;
+        checks.detalle = filas.every(fila => fila.querySelector('em')?.textContent.trim()
+            && fila.querySelectorAll('p').length >= 3 && fila.querySelector('p.text-text-secondary')?.textContent.trim());
+        const detalle = informe.querySelector('details');
+        checks.observaciones = !(totales[1] || totales[2]) || detalle.open;
+        const abierto = detalle.open;
+        detalle.querySelector('summary').click();
+        await frame();
+        checks.desplegable = detalle.open !== abierto;
+        detalle.querySelector('summary').click();
+        checks.selector = !!q('.hub-file-picker input#matriz-dwc[accept*=".xlsx"]')
+            && getComputedStyle(q('#matriz-dwc-accion').closest('.hub-file-picker')).cursor === 'pointer';
+        metrics = { revisados: filas.length, tecnicos: totales[0], manuales: totales[1], porCorregir: totales[2] };
     } else if(caso==='depositos_matriz') {
         await wait(()=>q('[wire\\:key^="matriz-estado-"]'));
         const buttons=()=>all('button').filter(x=>/^(Conservar nombre original|Usar )/.test(x.textContent.trim()));
@@ -989,7 +1010,9 @@ export async function comprobarUIFocal(caso) {
         await wait(()=>!q('[data-situacion]') && document.body.textContent.includes('La consultoría requiere permisos'));
         checks.purpose=[...purpose.options].some(x=>x.value==='Investigación') && [...purpose.options].some(x=>x.value==='Consultoría');
         checks.policy=!q('[data-situacion]') && document.body.textContent.includes('La consultoría requiere permisos de recolección y movilización.');
-        checks.required=purpose.required && q('#lov-localidadOrigenCodigo-boton')?.getAttribute('aria-required')==='true';
+        checks.required=purpose.required && q('#lov-provincia-boton')?.getAttribute('aria-required')==='true'
+            && !q('#localidad-recoleccion').required && !q('#lov-localidadOrigenCodigo-boton').hasAttribute('aria-required')
+            && q('#lov-localidadOrigenCodigo-label').textContent.includes('(opcional)');
         q('#lov-localidadOrigenCodigo-boton').click();await wait(()=>q('#lov-localidadOrigenCodigo-dialogo[open]'));
         const search=q('#lov-localidadOrigenCodigo-buscar');search.value='QA ARQ INEC';search.dispatchEvent(new Event('input',{bubbles:true}));
         await wait(()=>all('#lov-localidadOrigenCodigo-lista [role=option]').some(x=>x.textContent.includes('QA ARQ INEC')));

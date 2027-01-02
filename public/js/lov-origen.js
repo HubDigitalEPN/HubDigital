@@ -1,11 +1,12 @@
 // Reutiliza el popup APEX y añade selección validada y búsqueda provincial paginada.
 window.hubDigitalOriginLov = config => {
     const state = window.hubDigitalLov(config);
-    const base = {abrir: state.abrir, cerrar: state.cerrar, buscar: state.buscar, mostrarMas: state.mostrarMas};
+    const base = {abrir: state.abrir, cerrar: state.cerrar, buscar: state.buscar, mostrarMas: state.mostrarMas, escoger: state.escoger};
+    const localidadDiferida = config.diferir && config.campo === 'localidadOrigenCodigo';
     if (config.busquedaRemota) {
         Object.defineProperty(state, 'filtradas', {get() { return this.resultados; }});
     }
-    if (config.busquedaPorCampo) {
+    if (config.busquedaPorCampo || localidadDiferida) {
         Object.defineProperty(state, 'etiqueta', {get() {
             if (Object.hasOwn(this.etiquetas, this.valor)) return this.etiquetas[this.valor];
             return config.admiteTexto && this.valor ? this.valor : config.placeholder;
@@ -59,12 +60,14 @@ window.hubDigitalOriginLov = config => {
                 const argumentos = config.busquedaPorCampo ? [config.campo, this.busqueda, pagina] : [this.busqueda, pagina];
                 const respuesta = await this.$wire.$call(config.busquedaRemota, ...argumentos);
                 if (peticion !== this.peticion || !this.abierto) return;
+                if (localidadDiferida && this.$wire.$get('provincia') !== config.contexto) return;
                 this.resultados = ampliar ? [...this.resultados, ...respuesta.opciones] : respuesta.opciones;
                 this.pagina = pagina;
                 this.hayMas = respuesta.hayMas;
                 this.limite = this.resultados.length;
                 if (!ampliar) this.activa = 0;
-                // Mantiene la etiqueta seleccionada incluso si no aparece en la página de resultados.
+                // La selección local conserva su nombre corto al buscar en otra página.
+                if (localidadDiferida) return;
                 config.opciones = [...new Map([...config.opciones, ...respuesta.opciones].map(o => [o.valor, o])).values()];
                 if (config.busquedaPorCampo) {
                     for (const opcion of respuesta.opciones) this.etiquetas[opcion.valor] = opcion.etiqueta;
@@ -83,6 +86,19 @@ window.hubDigitalOriginLov = config => {
             }
         },
         async escoger(valor = this.filtradas[this.activa]?.valor, textoLibre = false) {
+            if (localidadDiferida) {
+                if (config.disabled || this.cargando || !this.abierto || this.$wire.$get('provincia') !== config.contexto) return;
+                if (!textoLibre) {
+                    const opcion = config.permiteVaciar && valor === '' ? {nombre: config.placeholder}
+                        : this.resultados.find(o => o.valor === valor);
+                    if (!opcion) return;
+                    this.etiquetas[valor] = opcion.nombre;
+                    config.opciones = [{valor, etiqueta: opcion.nombre}];
+                    await base.escoger.call(this, valor);
+                    requestAnimationFrame(() => this.$refs.invocador?.focus({preventScroll: true}));
+                    return;
+                }
+            }
             const permitido = textoLibre ? this.puedeUsarTexto() && valor === this.busqueda.trim()
                 : (config.permiteVaciar && valor === '') || config.opciones.some(o => o.valor === valor);
             if (config.disabled || this.cargando || !permitido) return;

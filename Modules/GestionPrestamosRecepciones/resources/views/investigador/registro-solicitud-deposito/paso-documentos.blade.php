@@ -18,7 +18,7 @@
                     <flux:icon name="arrow-path" class="size-5 text-science-blue animate-spin" />
                 </div>
                 <div>
-                    <p class="text-sm font-semibold text-text-primary">Analizando documentos…</p>
+                    <p class="text-sm font-semibold text-text-primary">Extrayendo información de los archivos...</p>
                     <p class="text-xs text-text-secondary">
                         {{ count(array_intersect($documentosProcesados, $documentosRequeridos)) }} de {{ count($documentosEnRevision) }} documentos procesados.
                     </p>

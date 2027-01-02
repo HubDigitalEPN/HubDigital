@@ -38,7 +38,17 @@ final class CargarMatrizEspeciesHandler
      */
     public function __invoke(CargarMatrizEspeciesInput $input): CargarMatrizEspeciesOutput
     {
-        $solicitud = $this->solicitudRepo->buscarPorId(SolicitudDepositoId::from($input->solicitudId));
+        // Serializa también la primera carga, cuando aún no existe una matriz que bloquear.
+        $this->transactionManager->executeTransactional(function () use ($input, &$resultado): void {
+            $resultado = $this->cargar($input);
+        });
+
+        return $resultado;
+    }
+
+    private function cargar(CargarMatrizEspeciesInput $input): CargarMatrizEspeciesOutput
+    {
+        $solicitud = $this->solicitudRepo->buscarPorIdParaActualizar(SolicitudDepositoId::from($input->solicitudId));
 
         if ($solicitud === null) {
             throw new \DomainException(
@@ -73,20 +83,32 @@ final class CargarMatrizEspeciesHandler
 
         $validacionTipograficaAplicada = $solicitud->tipoTramite() !== 'Donación';
 
-        $this->transactionManager->executeTransactional(function () use ($matriz): void {
-            $this->matrizRepo->guardar($matriz);
+        $sinCambios = $existente !== null && $matriz->conservarCoincidencias($existente);
+        $matriz->validarRegistrosUnicos($input->filasExcel);
+        $filasPorRegistro = $input->filasExcel === [] ? []
+            : array_combine(array_keys($matriz->registros()), $input->filasExcel);
 
+        if (! $sinCambios) {
+            $duplicado = $this->matrizRepo->buscarDuplicadoEnOtraMatriz($matriz);
+            if ($duplicado !== null) {
+                $fila = $filasPorRegistro[$duplicado] ?? (array_search($duplicado, array_keys($matriz->registros()), true) + 1);
+                throw new \DomainException("Fila {$fila} duplicada. Sus datos ya están registrados en otra solicitud. No se guardó ningún cambio.");
+            }
+
+            $this->matrizRepo->guardar($matriz);
             foreach ($matriz->pullEvents() as $event) {
                 $this->eventPublisher->publish($event);
             }
-        });
+        }
 
         return new CargarMatrizEspeciesOutput(
             matrizId: (string) $matriz->id(),
-            estadoMatriz: $matriz->estado(),
+            estadoMatriz: $sinCambios ? $existente->estado() : $matriz->estado(),
             validacionTipograficaAplicada: $validacionTipograficaAplicada,
             totalRegistros: count($input->registros),
             camposRecomendadosFaltantes: $matriz->camposRecomendadosFaltantes(),
+            sinCambios: $sinCambios,
+            filasPorRegistro: $filasPorRegistro,
         );
     }
 }

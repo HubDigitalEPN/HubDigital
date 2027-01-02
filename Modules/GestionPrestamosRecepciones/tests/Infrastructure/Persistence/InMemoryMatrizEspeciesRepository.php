@@ -28,6 +28,21 @@ final class InMemoryMatrizEspeciesRepository implements MatrizEspeciesRepository
         return $this->store[(string) $matrizId] ?? null;
     }
 
+    public function buscarDuplicadoEnOtraMatriz(MatrizEspecies $matriz): ?string
+    {
+        $huellas = $matriz->huellasDeOrigen();
+        foreach ($this->store as $id => $otra) {
+            if ($id !== (string) $matriz->id()) {
+                $coincidencias = array_intersect_key($huellas, $otra->huellasDeOrigen());
+                if ($coincidencias !== []) {
+                    return reset($coincidencias);
+                }
+            }
+        }
+
+        return null;
+    }
+
     public function buscarPorSolicitudId(string $solicitudId): ?MatrizEspecies
     {
         foreach ($this->store as $matriz) {

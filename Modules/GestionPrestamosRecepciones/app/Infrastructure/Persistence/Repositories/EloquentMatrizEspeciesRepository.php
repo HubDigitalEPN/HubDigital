@@ -7,6 +7,7 @@ namespace Modules\GestionPrestamosRecepciones\Infrastructure\Persistence\Reposit
 use Modules\GestionPrestamosRecepciones\Domain\Entities\MatrizEspecies;
 use Modules\GestionPrestamosRecepciones\Domain\Entities\RegistroEspecimen;
 use Modules\GestionPrestamosRecepciones\Domain\Repositories\MatrizEspeciesRepositoryInterface;
+use Modules\GestionPrestamosRecepciones\Domain\Services\EsquemaMatriz;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\EstadoMatrizEspecies;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\EstadoRegistroEspecimen;
 use Modules\GestionPrestamosRecepciones\Domain\ValueObjects\MatrizEspeciesId;
@@ -99,6 +100,45 @@ final class EloquentMatrizEspeciesRepository implements MatrizEspeciesRepository
         }
 
         return $this->reconstituir($model);
+    }
+
+    public function buscarDuplicadoEnOtraMatriz(MatrizEspecies $matriz): ?string
+    {
+        $huellas = $matriz->huellasDeOrigen();
+        if ($huellas === []) {
+            return null;
+        }
+
+        // La fila de la solicitud solo protege el mismo expediente. Serializar el
+        // cotejo y la escritura impide que dos expedientes ingresen la misma fila.
+        $conexion = (new RegistroEspecimenEloquentModel)->getConnection();
+        if ($conexion->getDriverName() === 'pgsql') {
+            $conexion->selectOne("select pg_advisory_xact_lock(hashtext('recepciones.importar_dwc'))");
+        }
+
+        // Filtrar en bloque por el código de campo. La decisión se toma comparando
+        // todos los datos de origen, incluidos los casos en que no hay código.
+        $codigos = [];
+        foreach ($matriz->registros() as $registro) {
+            $codigos[] = EsquemaMatriz::valorComparable($registro->datosDwC()['recordNumber'] ?? '');
+        }
+        $columna = $conexion->getQueryGrammar()->wrap('datos_dwc->recordNumber');
+        if ($conexion->getDriverName() === 'pgsql') {
+            $columna = "regexp_replace(replace({$columna}, chr(65279), ''), '[[:space:]]+', ' ', 'g')";
+        }
+        $candidatos = RegistroEspecimenEloquentModel::query()
+            ->select('datos_dwc')
+            ->where('matriz_id', '<>', (string) $matriz->id())
+            ->whereIn($conexion->raw("lower(trim(coalesce({$columna}, '')))"), array_unique($codigos))
+            ->cursor();
+        foreach ($candidatos as $candidato) {
+            $huella = EsquemaMatriz::huellaDeOrigen($candidato->datos_dwc ?? []);
+            if (isset($huellas[$huella])) {
+                return $huellas[$huella];
+            }
+        }
+
+        return null;
     }
 
     /**

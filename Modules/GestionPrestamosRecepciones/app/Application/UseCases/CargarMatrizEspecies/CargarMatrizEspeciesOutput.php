@@ -17,5 +17,7 @@ final readonly class CargarMatrizEspeciesOutput
         public bool $validacionTipograficaAplicada,
         public int $totalRegistros,
         public array $camposRecomendadosFaltantes,
+        public bool $sinCambios = false,
+        public array $filasPorRegistro = [],
     ) {}
 }

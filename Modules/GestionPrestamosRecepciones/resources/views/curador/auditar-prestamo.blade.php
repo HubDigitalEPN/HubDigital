@@ -222,15 +222,9 @@
                         <flux:field>
                             <flux:label>Documento de aprobación del ministerio (PDF)</flux:label>
                             <div x-data="{ nombre: '' }">
-                                <label for="upload-doc-exportacion-auditar"
-                                    class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text-primary shadow-sm hover:bg-bg-main transition-colors">
-                                    <flux:icon name="paper-clip" class="size-4 shrink-0" />
-                                    Seleccionar archivo PDF
-                                </label>
-                                <input id="upload-doc-exportacion-auditar" type="file"
-                                    wire:model="documentoExportacion" accept=".pdf"
-                                    x-on:change="nombre = $event.target.files[0]?.name ?? ''"
-                                    class="sr-only" />
+                                <x-selector-archivo id="upload-doc-exportacion-auditar" wire:model="documentoExportacion" accept=".pdf"
+                                    titulo="Seleccionar archivo PDF" detalle="Documento de aprobación del ministerio"
+                                    x-on:change="nombre = $event.target.files[0]?.name ?? ''" />
 
                                 <div wire:loading wire:target="documentoExportacion" class="flex items-center gap-1.5 mt-1 text-xs text-text-secondary">
                                     <flux:icon name="arrow-path" class="animate-spin size-3" />

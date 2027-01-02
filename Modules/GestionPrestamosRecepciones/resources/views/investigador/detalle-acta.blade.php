@@ -474,11 +474,7 @@
                         <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="limpiarPdfFirmado" />
                     </div>
                 @else
-                    <label class="flex items-center gap-2 cursor-pointer rounded-lg border border-dashed border-border px-3 py-2.5 hover:border-science-blue hover:bg-science-blue/5 transition-colors">
-                        <flux:icon name="arrow-up-tray" class="size-4 text-text-secondary" />
-                        <span class="text-sm text-text-secondary">Seleccionar archivo PDF</span>
-                        <input type="file" wire:model="pdfFirmado" accept=".pdf" class="hidden" />
-                    </label>
+                    <x-selector-archivo wire:model="pdfFirmado" accept=".pdf" titulo="Seleccionar archivo PDF" detalle="Acta firmada" />
                 @endif
                 <div wire:loading wire:target="pdfFirmado" class="flex items-center gap-1.5 mt-1 text-xs text-text-secondary">
                     <flux:icon name="arrow-path" class="animate-spin size-3" /> Subiendo archivo...
@@ -497,11 +493,7 @@
                             <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="limpiarDocumentoIdentidad" />
                         </div>
                     @else
-                        <label class="flex items-center gap-2 cursor-pointer rounded-lg border border-dashed border-border px-3 py-2.5 hover:border-science-blue hover:bg-science-blue/5 transition-colors">
-                            <flux:icon name="arrow-up-tray" class="size-4 text-text-secondary" />
-                            <span class="text-sm text-text-secondary">Seleccionar archivo PDF</span>
-                            <input type="file" wire:model="documentoIdentidad" accept=".pdf" class="hidden" />
-                        </label>
+                        <x-selector-archivo wire:model="documentoIdentidad" accept=".pdf" titulo="Seleccionar archivo PDF" detalle="Documento de identidad" />
                     @endif
                     <div wire:loading wire:target="documentoIdentidad" class="flex items-center gap-1.5 mt-1 text-xs text-text-secondary">
                         <flux:icon name="arrow-path" class="animate-spin size-3" /> Subiendo archivo...
@@ -535,11 +527,7 @@
                         <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="limpiarDocumentoIdentidadSolo" />
                     </div>
                 @else
-                    <label class="flex items-center gap-2 cursor-pointer rounded-lg border border-dashed border-border px-3 py-2.5 hover:border-science-blue hover:bg-science-blue/5 transition-colors">
-                        <flux:icon name="arrow-up-tray" class="size-4 text-text-secondary" />
-                        <span class="text-sm text-text-secondary">Seleccionar archivo PDF</span>
-                        <input type="file" wire:model="documentoIdentidadSolo" accept=".pdf" class="hidden" />
-                    </label>
+                    <x-selector-archivo wire:model="documentoIdentidadSolo" accept=".pdf" titulo="Seleccionar archivo PDF" detalle="Documento de identidad" />
                 @endif
                 <div wire:loading wire:target="documentoIdentidadSolo" class="flex items-center gap-1.5 mt-1 text-xs text-text-secondary">
                     <flux:icon name="arrow-path" class="animate-spin size-3" /> Subiendo archivo...

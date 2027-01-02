@@ -48,8 +48,8 @@
             ? 'No se pudo cargar el Excel. Comprueba que sea .xlsx y que ocupe hasta 10 MB, e inténtalo nuevamente.'
             : 'Se perdió la conexión. Vuelve a cargar el Excel cuando se restablezca.')"
     >
-        <div class="rounded-lg border border-dashed border-border bg-bg-main focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-science-blue"
-            x-bind:class="{ '!border-science-blue bg-science-blue/10': arrastrando }"
+        <div class="hub-file-picker"
+            x-bind:class="{ 'is-dragging': arrastrando, 'has-error': aviso }"
             x-on:dragover.prevent="if (!fase) arrastrando = true"
             x-on:dragleave="if (!$el.contains($event.relatedTarget)) arrastrando = false"
             x-on:drop.prevent="soltar($event)">
@@ -57,11 +57,12 @@
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 aria-labelledby="matriz-dwc-etiqueta matriz-dwc-accion" aria-describedby="matriz-dwc-seleccion"
                 x-bind:disabled="Boolean(fase)" />
-            <label id="matriz-dwc-accion" for="matriz-dwc" class="flex cursor-pointer flex-wrap items-center gap-3 p-4"
-                x-bind:class="{ 'cursor-wait opacity-70': fase }">
-                <flux:icon name="arrow-up-tray" class="size-5 shrink-0" aria-hidden="true" />
-                <span class="text-sm font-semibold">Elegir archivo Excel o arrastrarlo aquí</span>
-                <span class="text-sm text-text-secondary">.xlsx · Hasta 10 MB</span>
+            <label id="matriz-dwc-accion" for="matriz-dwc" class="hub-file-picker__hit flex min-w-0 items-center gap-3">
+                <flux:icon name="arrow-up-tray" class="hub-file-picker__icon" aria-hidden="true" />
+                <span class="hub-file-picker__body">
+                    <span>Elegir archivo Excel o arrastrarlo aquí</span>
+                    <span class="hub-file-picker__detail">.xlsx · Hasta 10 MB</span>
+                </span>
             </label>
         </div>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">

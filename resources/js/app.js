@@ -2,6 +2,7 @@ import { Livewire } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import './hubdigital-firmador';
 import { iniciarEsperaMovil } from './hub-acciones-moviles';
 import { crearLov } from './hubdigital-lov';
+import { crearAsistenteMovible, crearEditorDatoDeposito } from './deposito-dialogos';
 import './pwa-notifications';
 import './pwa-install';
 import { crearInicioPwa } from './pwa-inicio';
@@ -20,6 +21,8 @@ iniciarEsperaMovil(Livewire);
 bootManualPasswords();
 bootAuthForms(Livewire);
 document.addEventListener('alpine:init', () => {
+    window.Alpine.data('hubEditorDatoDeposito', crearEditorDatoDeposito);
+    window.Alpine.data('hubAsistenteMovible', crearAsistenteMovible);
     window.Alpine.data('hubEscanerIngreso', crearEscanerIngreso);
     window.Alpine.data('hubInspectorAccesos', crearInspectorAccesos);
     window.Alpine.data('hubInicioPwa', crearInicioPwa);

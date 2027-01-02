@@ -4,6 +4,24 @@ declare(strict_types=1);
 
 use Modules\GestionPrestamosRecepciones\Infrastructure\Services\AsistenteDocumentalDepositos;
 
+it('explica la composición de los dos PDF sin confundir el permiso del MAE con una carta', function (): void {
+    $asistente = new AsistenteDocumentalDepositos;
+    $documentos = ['Copia de la autorización de recolección (MAE)', 'Copia del permiso de movilización'];
+    $pregunta = 'como debe estar compuesto el achivo de mae';
+    $historial = [['rol' => 'usuario', 'texto' => $pregunta]];
+    expect($asistente->responder($pregunta, $documentos))
+        ->toContain('número de autorización', 'titular', 'organización', 'proyecto', 'grupos biológicos', 'vigencia', 'firma', 'dos PDF separados');
+    expect($asistente->responder('que debe tener el permiso', $documentos, $historial))
+        ->toContain('permiso o guía de movilización', 'número de la guía', 'origen y destino', 'códigos de las muestras', 'recolección')
+        ->not->toContain('No dispongo', 'carta de justificación');
+    expect($asistente->responder('¿Qué debe incluir?', $documentos, $historial))
+        ->toContain('grupos biológicos')->not->toContain('carta de justificación');
+    expect($asistente->responder('¿Y la guía de movilización del MAE?', $documentos, $historial))
+        ->toContain('códigos de las muestras')->not->toContain('grupos biológicos');
+    expect($asistente->responder('¿Qué documentos debo adjuntar en este paso?', $documentos))
+        ->toContain(...$documentos);
+});
+
 it('prioriza la ausencia de permisos y conserva el tema de una pregunta de seguimiento', function (): void {
     $asistente = new AsistenteDocumentalDepositos;
     $requeridos = ['Documento de explicación de motivos y/o carta de justificación (institucional o personal)'];

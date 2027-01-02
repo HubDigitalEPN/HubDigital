@@ -10,7 +10,7 @@
         <p x-show="metodo === 'token'" class="text-xs text-text-secondary">Conecta tu token y abre el conector HubDigital en este equipo. <a href="{{ route('depositos.firmador.token.kit') }}" class="underline text-science-blue">Descargar conector USB</a></p>
         <div x-show="metodo === 'archivo'" class="hub-certificate-field">
             <label for="certificado-solicitud" class="text-sm font-semibold">Archivo del certificado (.p12 o .pfx)</label>
-            <div class="hub-certificate-drop"
+            <div class="hub-certificate-drop hub-file-picker"
                 x-bind:class="{ 'is-dragging': arrastrandoCertificado, 'has-file': nombreCertificado, 'has-error': errorCertificado }"
                 x-on:dragover.prevent.stop="arrastrandoCertificado = estado !== 'procesando'"
                 x-on:dragleave="arrastrandoCertificado = false"
@@ -19,7 +19,7 @@
                     aria-describedby="certificado-solicitud-seleccion error-certificado-solicitud"
                     x-bind:aria-invalid="Boolean(errorCertificado).toString()" x-bind:disabled="estado === 'procesando' || metodo !== 'archivo'"
                     x-on:change="seleccionarCertificado($event.target.files)" required />
-                <span class="hub-certificate-symbol" aria-hidden="true">
+                <span class="hub-certificate-symbol hub-file-picker__icon" aria-hidden="true">
                     <flux:icon name="arrow-up-tray" x-show="!nombreCertificado" />
                     <flux:icon name="document-check" x-show="nombreCertificado" x-cloak />
                 </span>

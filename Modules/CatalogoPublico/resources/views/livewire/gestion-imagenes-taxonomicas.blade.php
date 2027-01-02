@@ -77,7 +77,8 @@
                                 @endforeach
                             </flux:select>
                             <div>
-                                <flux:input type="file" wire:model="imagen" label="Imagen" accept="image/*" />
+                                <x-selector-archivo wire:model="imagen" accept="image/*" titulo="Seleccionar imagen" detalle="Imagen taxonómica" />
+                                <flux:error name="imagen" />
 
                                 {{-- Indicador de carga del archivo --}}
                                 <div wire:loading wire:target="imagen" class="mt-2 flex items-center gap-2 text-sm text-science-blue">

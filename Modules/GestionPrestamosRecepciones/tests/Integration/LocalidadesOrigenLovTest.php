@@ -92,6 +92,16 @@ test('cambiar la provincia borra el lugar y no admite un código INEC ajeno ni i
     }
     $formulario->seleccionarLocalidadOrigen($prefijo.'-pastaza');
     expect($formulario->localidad)->toBe($prefijo.' pastaza');
+    $formulario->paso = 2;
+    $formulario->addError('situacionRegulatoria', 'Pendiente');
+    $formulario->addError('localidad', 'Anterior');
+    $formulario->updatingLocalidadOrigenCodigo('');
+    $formulario->localidadOrigenCodigo = '';
+    expect($formulario->localidad)->toBe('')
+        ->and($formulario->getErrorBag()->keys())->toBe(['situacionRegulatoria']);
+    expect(fn () => $formulario->updatingLocalidadOrigenCodigo($prefijo.'-pichincha'))->toThrow(ValidationException::class);
+    $formulario->updatingLocalidadOrigenCodigo($prefijo.'-pastaza');
+    expect($formulario->localidad)->toBe($prefijo.' pastaza');
 });
 
 test('el LOV público pagina sin repetir lugares y conserva nombres largos', function (): void {
@@ -115,7 +125,7 @@ test('origen admite omitir la localidad pero mantiene la provincia del catálogo
     [$modelo] = borradorWizardSinIdentidadParaPruebas();
     $handler = app(ActualizarOrigenSolicitudDepositoHandler::class);
     $handler(new ActualizarOrigenSolicitudDepositoInput(
-        solicitudId: $modelo->id, origenRecoleccion: 'Nacional (Ecuador)', situacionRegulatoria: 'Sin permisos del MAE', provinciaOrigen: 'Pichincha',
+        solicitudId: $modelo->id, origenRecoleccion: 'Nacional (Ecuador)', situacionRegulatoria: 'Sin permisos del MAE', provinciaOrigen: 'Pichincha', finalidadActividad: 'Investigación',
     ));
     expect($modelo->fresh()->localidad)->toBeNull()->and($modelo->fresh()->localidad_origen_codigo)->toBeNull();
     expect(fn () => $handler(new ActualizarOrigenSolicitudDepositoInput(

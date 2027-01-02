@@ -1,6 +1,11 @@
 <flux:modal name="asistencia-depositos" :closable="false" class="hub-doc-chat-modal" aria-labelledby="asistente-documental-titulo">
     <div class="hub-doc-chat">
-        <header class="hub-doc-chat-heading" role="none">
+        <header class="hub-doc-chat-heading" x-data="hubAsistenteMovible" tabindex="0" role="group"
+                aria-label="Mover asistente con las flechas. Inicio para centrar." title="Arrastra para mover el asistente"
+                x-bind:class="{ 'is-moving': moviendo }"
+                x-on:pointerdown="iniciar($event)" x-on:pointermove="mover($event)"
+                x-on:pointerup="terminar($event)" x-on:pointercancel="terminar($event)" x-on:lostpointercapture="terminar($event)"
+                x-on:keydown="teclado($event)" x-on:resize.window="ubicar(x, y)">
             <span class="hub-doc-chat-avatar" aria-hidden="true"><flux:icon name="chat-bubble-left-right" class="size-5" /></span>
             <div class="hub-doc-chat-heading-text">
                 <flux:heading level="2" id="asistente-documental-titulo" class="hub-doc-chat-title">Asistente documental</flux:heading>

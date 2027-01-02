@@ -45,7 +45,8 @@ final class ActualizarOrigenSolicitudDepositoHandler
             (new ReglaDocumentacionRequerida)->determinar(
                 $solicitud->tipoTramite(), $input->origenRecoleccion, $input->situacionRegulatoria, $input->provinciaOrigen, $solicitud->finalidadActividad(),
             );
-            if ($solicitud->finalidadActividad() !== null && $input->origenRecoleccion === 'Nacional (Ecuador)' && ! filled($input->localidadOrigenCodigo)) {
+            if ($solicitud->finalidadActividad() !== null && $input->origenRecoleccion === 'Nacional (Ecuador)'
+                && $nombreLocalidad !== null && ! filled($input->localidadOrigenCodigo)) {
                 throw new \DomainException('Selecciona una localidad activa del catálogo INEC. Si falta, solicita su alta al administrador.');
             }
             if ($input->origenRecoleccion === 'Nacional (Ecuador)'

@@ -1,6 +1,8 @@
 # Agente híbrido y presupuesto
 
-El agente de HubDigital se ejecuta en Laravel para los chats del portal y de los depósitos. Admite preguntas generales, científicas y del sistema. La conversación abierta distribuye consultas mediante cinco grupos estables derivados de la pregunta: cuatro prefieren OpenAI (80 %) y uno Qwen (20 %). Es una proporción esperada entre consultas distintas; repetir una pregunta conserva el proveedor preferido. No significa mezclar porcentajes de palabras ni ejecutar ambos modelos en cada mensaje. Si el proveedor elegido falla se intenta el otro una sola vez; al agotarse el crédito OpenAI queda bloqueado y Qwen atiende el respaldo completo. Las clasificaciones de orientación conservan votos de peso 0,80 y 0,20.
+En el asistente documental de depósitos, las consultas que necesitan un modelo se dirigen primero a OpenAI. Qwen sirve de respaldo si OpenAI no está disponible o falla. El asistente descarta las respuestas incompletas de Qwen y conserva las orientaciones verificadas del expediente.
+
+En el portal, la conversación abierta mantiene cinco grupos estables por pregunta. Cuatro prefieren OpenAI (80 %) y uno prefiere Qwen (20 %). Si el proveedor elegido falla se intenta el otro una sola vez. Las clasificaciones de orientación del portal conservan votos de peso 0,80 y 0,20.
 
 Las respuestas publicadas, consultas reales del catálogo, permisos y validación de documentos siguen a cargo de HubDigital. El modelo no ejecuta SQL libre, no aprueba ni firma documentos y no inventa cantidades o estados privados. OpenAI solo puede inferir con `APP_ENV=production` y `APP_URL=https://labinvepn.org`; LOCAL y DEV quedan bloqueados aunque tengan una clave configurada. Qwen conserva su restricción de producción y un solo hilo de CPU.
 

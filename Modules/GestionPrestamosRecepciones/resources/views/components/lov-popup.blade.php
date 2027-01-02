@@ -9,19 +9,26 @@
     $etiquetaActual = collect($valores)->firstWhere('valor', $valor)['etiqueta'] ?? ($admiteTexto && $valor !== '' ? $valor : $placeholder);
 @endphp
 <div data-flux-field class="hub-lov-field" wire:key="{{ $idLov }}-{{ substr(hash('sha256', json_encode([$valores, $contexto])), 0, 12) }}-{{ $disabled ? 'bloqueado' : 'editable' }}"
-    x-data="{{ $accion || $busquedaRemota ? 'hubDigitalOriginLov' : 'hubDigitalLov' }}({campo: @js($campo), opciones: @js($valores), placeholder: @js($placeholder), disabled: @js($disabled), diferir: @js($diferir), accion: @js($accion), busquedaRemota: @js($busquedaRemota), busquedaPorCampo: @js($busquedaPorCampo), admiteTexto: @js($admiteTexto), accionAlta: @js($accionAlta), maxBusqueda: @js($maxBusqueda), permiteVaciar: @js($busquedaPorCampo && ! $required)})"
+    x-data="{{ $accion || $busquedaRemota ? 'hubDigitalOriginLov' : 'hubDigitalLov' }}({campo: @js($campo), opciones: @js($valores), placeholder: @js($placeholder), disabled: @js($disabled), diferir: @js($diferir), contexto: @js($contexto), accion: @js($accion), busquedaRemota: @js($busquedaRemota), busquedaPorCampo: @js($busquedaPorCampo), admiteTexto: @js($admiteTexto), accionAlta: @js($accionAlta), maxBusqueda: @js($maxBusqueda), permiteVaciar: @js(! $required && ($busquedaPorCampo || $diferir))})"
     x-bind:class="{'hub-lov-field--empty': !valor}"
     x-on:keydown.escape.window="if (abierto) cerrar()">
     <label for="{{ $idBoton }}" id="{{ $idLov }}-label" class="hub-lov-label" title="{{ $label }}">{{ $label }}</label>
     <input @if($inputId) id="{{ $inputId }}" @endif type="hidden" value="{{ $valor }}" x-bind:value="valor" @if($required) required @endif />
     <button id="{{ $idBoton }}" type="button" class="hub-lov-trigger" role="combobox" aria-haspopup="dialog"
+        @if($campo === 'valorEditorManual') autofocus @endif
         aria-labelledby="{{ $idLov }}-label {{ $idLov }}-valor" aria-controls="{{ $idLov }}-dialogo"
-        @if($required) aria-required="true" @endif @error($campo) aria-invalid="true" @enderror x-bind:aria-expanded="abierto.toString()"
+        @if($required) aria-required="true" @endif @error($campo)
+            @if($diferir && $busquedaRemota) x-bind:aria-invalid="valor === @js($valor) ? 'true' : null" @else aria-invalid="true" @endif
+        @enderror x-bind:aria-expanded="abierto.toString()"
         x-ref="invocador" x-on:click="abrir()" x-on:keydown.arrow-down.prevent="abrir()" @disabled($disabled) @if(!$disabled) wire:loading.attr="disabled" @endif>
         <span id="{{ $idLov }}-valor" class="truncate" x-text="etiqueta" x-bind:class="{'hub-lov-value--empty': !valor}" x-bind:title="etiqueta">{{ $etiquetaActual }}</span>
         <flux:icon name="magnifying-glass" class="size-4 shrink-0 text-text-secondary" />
     </button>
-    <flux:error :name="$campo" />
+    @if($diferir && $busquedaRemota)
+        <flux:error :name="$campo" x-show="valor === @js($valor)" />
+    @else
+        <flux:error :name="$campo" />
+    @endif
     <template x-if="abierto">
     <dialog id="{{ $idLov }}-dialogo" class="hub-lov-overlay" role="dialog" aria-modal="true" aria-labelledby="{{ $idLov }}-titulo"
         x-init="$nextTick(() => { if ($el.isConnected && !$el.open) { $el.showModal(); $el.querySelector('.hub-lov-search')?.focus({preventScroll: true}) } })"
@@ -54,7 +61,7 @@
             <p x-show="{{ $busquedaRemota ? '!cargando && !errorBusqueda && ' : '' }}!filtradas.length" class="hub-lov-empty">No hay opciones que coincidan con la búsqueda.</p>
             </div>
             <div class="hub-lov-footer">
-                @if($busquedaPorCampo && ! $required)
+                @if(! $required && ($busquedaPorCampo || $diferir))
                     <button type="button" x-show="valor" x-on:click="escoger('')">Quitar valor</button>
                 @endif
                 @if($admiteTexto)

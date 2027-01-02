@@ -88,6 +88,24 @@ function crearSolicitudBorrador(InMemorySolicitudDepositoRepository $solicitudes
     return $solicitud;
 }
 
+test('el envío admite omitir la localidad y mantiene el control de cantidades', function (): void {
+    [$handler, $solicitudes, , $notificaciones] = prepararEnvioDepositoConFirma();
+    $solicitud = crearSolicitudBorrador($solicitudes);
+    $solicitud->declararFinalidadActividad('Investigación');
+    $solicitud->declararOrigenRecoleccion('Nacional (Ecuador)');
+    $solicitud->declararSituacionRegulatoria('Posee permisos del MAE');
+    $solicitud->declararProvincia('Pichincha');
+    $solicitud->declararLocalidadOrigen(null);
+    $solicitudes->guardar($solicitud);
+    $enviar = fn () => $handler(new EnviarSolicitudDepositoInput((string) $solicitud->id()));
+    expect($enviar)->toThrow(DomainException::class, 'Declara las cantidades del material antes de enviar la solicitud.');
+
+    $solicitud->declararLocalidadOrigen('sin-nombre');
+    $solicitudes->guardar($solicitud);
+    expect($enviar)->toThrow(DomainException::class, 'Selecciona la localidad de recolección del catálogo INEC.');
+    expect($notificaciones->solicitudesPorRevisar)->toBe(0);
+});
+
 test('el envío firmado también exige una matriz asociada', function (): void {
     [$handler, $solicitudes, , $notificaciones] = prepararEnvioDepositoConFirma();
     $solicitud = crearSolicitudBorrador($solicitudes);

@@ -59,7 +59,7 @@ final class CatalogoLocalidadesEcuador
             ->when($soloActivas, fn (Builder $q) => $q->where('activo', true))->first();
     }
 
-    /** @return array{opciones: list<array{valor: string, etiqueta: string}>, hayMas: bool} */
+    /** @return array{opciones: list<array{valor: string, nombre: string, etiqueta: string}>, hayMas: bool} */
     public static function paginaLov(string $provincia, string $busqueda, int $pagina = 0): array
     {
         if ($pagina > 1000) return ['opciones' => [], 'hayMas' => false];
@@ -71,6 +71,7 @@ final class CatalogoLocalidadesEcuador
         return [
             'opciones' => $filas->take(20)->map(fn (object $fila): array => [
                 'valor' => (string) $fila->codigo,
+                'nombre' => $fila->nombre,
                 'etiqueta' => self::etiqueta($fila),
             ])->values()->all(),
             'hayMas' => $filas->count() > 20,

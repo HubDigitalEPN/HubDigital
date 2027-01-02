@@ -20,6 +20,9 @@ interface MatrizEspeciesRepositoryInterface
     /** Persiste (inserta o actualiza) la matriz y sus registros. */
     public function guardar(MatrizEspecies $matriz): void;
 
+    /** Devuelve el ID de la fila entrante repetida. Se ejecuta dentro de la transacción de carga. */
+    public function buscarDuplicadoEnOtraMatriz(MatrizEspecies $matriz): ?string;
+
     /** Recupera la matriz por su identificador, o null si no existe. */
     public function buscarPorId(MatrizEspeciesId $matrizId): ?MatrizEspecies;
 

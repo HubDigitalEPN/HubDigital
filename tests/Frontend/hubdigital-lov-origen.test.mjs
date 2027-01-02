@@ -7,13 +7,13 @@ const baseSource = await readFile(new URL('../../resources/js/hubdigital-lov.js'
 const {crearLov} = await import('data:text/javascript;base64,' + Buffer.from(baseSource).toString('base64'));
 const source = await readFile(new URL('../../public/js/lov-origen.js', import.meta.url), 'utf8');
 
-function popup(call) {
+function popup(call, config = {}) {
     const window = {hubDigitalLov: crearLov, dispatchEvent() {}};
     runInNewContext(source, {window, clearTimeout, setTimeout, requestAnimationFrame: callback => callback(),
         document: {getElementById: () => null}, CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options.detail;}}});
     let valor = '';
     const state = window.hubDigitalOriginLov({campo: 'localidadOrigenCodigo', opciones: [], placeholder: 'Selecciona una localidad',
-        accion: 'seleccionarLocalidadOrigen', busquedaRemota: 'buscarLocalidadesOrigenLov'});
+        accion: 'seleccionarLocalidadOrigen', busquedaRemota: 'buscarLocalidadesOrigenLov', ...config});
     state.$wire = {$get: () => valor, $call: async (method, ...args) => {
         if (method === 'seleccionarLocalidadOrigen') {valor = args[0]; return;}
         return call(...args);
@@ -61,4 +61,37 @@ test('mostrar más conserva las páginas y permite elegir una localidad fuera de
     assert.equal(state.valor, '1');
     assert.equal(state.etiqueta, 'Localidad 1');
     assert.equal(state.abierto, false);
+});
+
+test('cambiar o quitar la localidad conserva el nombre corto y difiere el envío', async () => {
+    const state = popup(() => assert.fail('No se debe consultar al seleccionar'), {diferir: true, permiteVaciar: true, contexto: 'Pichincha'});
+    const cambios = [];
+    state.$wire.$get = campo => campo === 'provincia' ? 'Pichincha' : '';
+    state.$wire.$call = () => assert.fail('No se debe renderizar el formulario');
+    state.$wire.$set = (...args) => cambios.push(args);
+    state.resultados = [{valor: 'A', nombre: 'Sitio A', etiqueta: 'Sitio A · Cantón'}, {valor: 'B', nombre: 'Sitio B'}];
+    for (const [codigo, nombre] of [['A', 'Sitio A'], ['B', 'Sitio B'], ['', 'Selecciona una localidad']]) {
+        state.abierto = true;
+        await state.escoger(codigo);
+        assert.equal(state.valor, codigo);
+        assert.equal(state.etiqueta, nombre);
+        assert.equal(state.abierto, false);
+    }
+    assert.deepEqual(cambios, ['A', 'B', ''].map(codigo => ['localidadOrigenCodigo', codigo, false]));
+});
+
+test('una consulta o selección anterior no puede cruzar la provincia', async () => {
+    let provincia = 'Pichincha', resolver;
+    const state = popup(() => new Promise(done => {resolver = done;}), {diferir: true, contexto: provincia});
+    state.$wire.$get = campo => campo === 'provincia' ? provincia : '';
+    state.$wire.$set = () => assert.fail('Se intentó enviar una localidad de otra provincia');
+    const pendiente = state.cargar(false);
+    provincia = 'Pastaza';
+    const opcion = {valor: 'P', nombre: 'Sitio de Pichincha'};
+    resolver({opciones: [opcion], hayMas: false});
+    await pendiente;
+    assert.equal(state.resultados.length, 0);
+    state.resultados = [opcion];
+    await state.escoger(opcion.valor);
+    assert.equal(state.valor, '');
 });

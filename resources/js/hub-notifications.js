@@ -1,5 +1,5 @@
 const TRAY_ID = 'hub-in-app-toast-tray';
-export const NOTIFICATION_DURATION = 4000;
+export const NOTIFICATION_DURATION = 5000;
 const rendered = new WeakMap();
 const recent = new Map();
 let scheduled = false;
@@ -116,14 +116,15 @@ export function showNotification({ message, title, variant = 'info', id, action,
     close.textContent = '×';
     let timer;
     const dismiss = () => { clearTimeout(timer); toast.remove(); };
-    const readingTime = Math.max(NOTIFICATION_DURATION, 1000 + text.split(/\s+/u).length * 300);
-    const start = () => { clearTimeout(timer); timer = window.setTimeout(dismiss, readingTime); };
+    const start = () => { clearTimeout(timer); timer = window.setTimeout(dismiss, NOTIFICATION_DURATION); };
     close.addEventListener('click', dismiss);
-    // Permite leer o usar una acción sin que desaparezca bajo el puntero o el foco.
-    toast.addEventListener('mouseenter', () => clearTimeout(timer));
-    toast.addEventListener('mouseleave', start);
-    toast.addEventListener('focusin', () => clearTimeout(timer));
-    toast.addEventListener('focusout', start);
+    // Solo se pausa mientras se interactúa con una acción adicional del aviso.
+    if (action && typeof onAction === 'function') {
+        toast.addEventListener('mouseenter', () => clearTimeout(timer));
+        toast.addEventListener('mouseleave', start);
+        toast.addEventListener('focusin', () => clearTimeout(timer));
+        toast.addEventListener('focusout', start);
+    }
     toast.append(content, close);
     tray.append(toast);
     if (typeof tray.showPopover === 'function') {

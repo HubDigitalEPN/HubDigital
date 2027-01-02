@@ -26,7 +26,8 @@
     <section class="space-y-3 rounded border border-border bg-surface p-4">
         <flux:button :href="route('inventario.taxonomia.importar.plantilla')" icon="arrow-down-tray">Descargar plantilla</flux:button>
         <label for="plantilla-catalogo-modificada" class="block font-semibold">Plantilla modificada (.xlsx)</label>
-        <input id="plantilla-catalogo-modificada" type="file" wire:model="archivo" accept=".xlsx" class="block w-full rounded border border-border p-3" />
+        <x-selector-archivo id="plantilla-catalogo-modificada" wire:model="archivo" accept=".xlsx"
+            titulo="Seleccionar plantilla" detalle="Excel · .xlsx" />
         <flux:error name="archivo" />
         <flux:button variant="primary" wire:click="guardar" wire:loading.attr="disabled" wire:target="archivo,guardar"
             wire:confirm="Se actualizarán la plantilla y sus reglas para las próximas importaciones. ¿Continuar?">Subir plantilla modificada</flux:button>

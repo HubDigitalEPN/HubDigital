@@ -1554,6 +1554,9 @@ body:has(.hub-app-sidebar) { --color-accent: #174a9a; --color-accent-foreground:
 .hub-request-cell--letter > [data-flux-modal-trigger] button { padding-inline: 0; font-size: .75rem; }
 .hub-request-cell--letter > [data-flux-modal-trigger] { padding-block-end: .2rem; }
 .hub-request-document-actions { margin-block-start: 1.25rem; padding-block-start: 1rem; border-top: 1px solid var(--color-border); max-inline-size: 100rem; margin-inline: auto; }
+.hub-request-document-actions button:is([data-ver-documento-firmado], [wire\:click="continuarDesdeSolicitud"]):enabled {
+    cursor: pointer;
+}
 .hub-depositos-ui [data-flux-error], .hub-depositos-ui p[role="alert"] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .hub-processing-overlay { position: fixed; inset: 0; z-index: 10000; background: #ffffff66; backdrop-filter: blur(1px); cursor: wait; }
 .hub-processing-card { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: .7rem; padding: .8rem 1.1rem; border: 1px solid var(--color-border); border-radius: .7rem; background: var(--color-surface); color: var(--color-text-primary); box-shadow: 0 8px 30px #122b4f1a; font-size: .8rem; }
@@ -1603,14 +1606,70 @@ body:has(.hub-app-sidebar) { --color-accent: #174a9a; --color-accent-foreground:
     border-top: 6px solid #c62828; border-right: 6px solid transparent; pointer-events: none;
 }
 .hub-signature-dialog { width: min(40rem, calc(100vw - 2rem)); max-inline-size: min(40rem, calc(100vw - 2rem)) !important; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+/* Selección de archivos en los formularios, las matrices y la firma local. */
+.hub-file-picker {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 4.5rem;
+    padding: .85rem 1rem;
+    border: 1.5px dashed #97b4d4;
+    border-radius: .65rem;
+    background: #f6f9fe;
+    color: #143d70;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+.hub-file-picker:is(:hover, .is-dragging):not([aria-disabled="true"], [role="group"], .has-error, .has-file) {
+    border-color: #2361ac;
+    background: #eef5ff;
+}
+.hub-file-picker:focus-visible, .hub-file-picker:has(input:focus-visible), .hub-file-picker.is-dragging {
+    outline: 2px solid #1658a8;
+    outline-offset: 3px;
+}
+.hub-file-picker.has-file { border-style: solid; border-color: #77b2a0; background: #f3faf7; }
+.hub-file-picker[role=group] { cursor: default; }
+.hub-file-picker.has-warning { border-color: #ba8338; background: #fff9ed; }
+.hub-file-picker:is([aria-disabled="true"], :has(input:disabled)) { cursor: wait; opacity: .7; }
+.hub-file-picker:is(.has-error, [aria-invalid="true"], :has(input[aria-invalid="true"])) { border-color: var(--color-error); background: #fff7f6; }
+.hub-file-picker .hub-file-picker__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: .65rem;
+    color: #174b93;
+    background: #e1ecfc;
+}
+.hub-file-picker svg.hub-file-picker__icon { padding: .6rem; }
+.hub-file-picker__icon > svg { width: 1.3rem; height: 1.3rem; }
+.hub-file-picker__body { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
+.hub-file-picker__detail { font-size: .8rem; font-weight: 400; color: #48627e; overflow-wrap: anywhere; }
+.hub-file-picker__hit::after { content: ''; position: absolute; inset: 0; cursor: pointer; }
+.hub-file-picker label { cursor: pointer; }
+.hub-file-picker.hub-acta-archivo input[type=file] { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.hub-file-picker.hub-acta-archivo .hub-acta-archivo__control { display: contents; }
+.hub-file-picker.hub-file-picker--compact { min-height: 3rem; gap: .5rem; padding: .35rem .65rem; }
+.hub-file-picker--compact svg.hub-file-picker__icon { width: 1.75rem; height: 1.75rem; padding: .3rem; border-radius: .4rem; }
+@media (max-width: 40rem) {
+    .hub-file-picker { padding: .75rem; gap: .65rem; }
+    .hub-file-picker .hub-file-picker__icon { width: 2.25rem; height: 2.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hub-file-picker { transition: none; }
+}
+
 .hub-certificate-input, .hub-certificate-input::file-selector-button { cursor: pointer; }
 .hub-certificate-field { display: grid; gap: .5rem; }
-.hub-certificate-drop {
-    display: flex; align-items: center; gap: .8rem; position: relative; min-width: 0;
-    min-height: 6.25rem; padding: 1rem; border: 1px dashed #7c9bbc; border-radius: .4rem;
-    color: var(--color-text-primary); background: #f6f9fd;
-    transition: background-color .15s, border-color .15s;
-}
 .hub-certificate-drop > input[type=file] {
     position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 1;
 }
@@ -1618,20 +1677,7 @@ body:has(.hub-app-sidebar) { --color-accent: #174a9a; --color-accent-foreground:
     content: ''; position: absolute; inset: 0 auto auto 0; border-top: 6px solid #c62828; border-right: 6px solid transparent;
 }
 .hub-certificate-drop > input::file-selector-button { cursor: pointer; }
-.hub-certificate-drop:hover, .hub-certificate-drop.is-dragging {
-    background: #ebf3ff; border-color: var(--color-science-blue);
-}
-.hub-certificate-drop:has(input:focus-visible), .hub-certificate-drop.is-dragging {
-    outline: 2px solid var(--color-science-blue); outline-offset: 2px;
-}
-.hub-certificate-drop.has-file { border-style: solid; border-color: #77b2a0; background: #f3faf7; }
-.hub-certificate-drop.has-error { border-color: var(--color-error); background: #fff7f6; }
-.hub-certificate-drop:has(input:disabled) { opacity: .65; }
 .hub-certificate-drop > input:disabled { cursor: wait; }
-.hub-certificate-symbol {
-    display: grid; place-items: center; width: 2.65rem; height: 2.65rem; flex: none;
-    color: var(--color-science-blue); background: #e1edfc; border-radius: 50%;
-}
 .hub-certificate-drop.has-file .hub-certificate-symbol { background: #d9f2e7; color: #14624c; }
 .hub-certificate-info { flex: 1; min-width: 0; display: grid; gap: .15rem; font-size: .9rem; line-height: 1.4; }
 .hub-certificate-info strong { font-weight: 600; overflow-wrap: anywhere; }

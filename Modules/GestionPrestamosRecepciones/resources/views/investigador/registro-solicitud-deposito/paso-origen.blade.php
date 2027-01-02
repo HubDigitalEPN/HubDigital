@@ -1,4 +1,4 @@
-<div class="space-y-4">
+<div class="space-y-4" data-hub-inline-feedback>
     <div class="border-b border-blue-navy/10 pb-3 sm:flex sm:items-baseline sm:gap-4">
         <flux:heading size="lg" level="2" class="shrink-0 font-display tracking-tight text-blue-navy">{{ \App\Support\WizardCopy::text('origen.titulo') }}</flux:heading>
 
@@ -17,13 +17,15 @@
             <x-gestionprestamosrecepciones::lov-popup campo="provincia" label="Provincia"
                 :opciones="array_column($provinciasCatalogo, 'nombre')" :valor="$provincia"
                 placeholder="Selecciona una provincia" accion="seleccionarProvincia" input-id="provincia-recoleccion" />
-            <x-gestionprestamosrecepciones::lov-popup campo="localidadOrigenCodigo" label="Localidad"
+            <x-gestionprestamosrecepciones::lov-popup campo="localidadOrigenCodigo" label="Localidad (opcional)" :required="false"
                 :opciones="$localidadesOrigenCatalogo"
                 :valor="$localidadOrigenCodigo" :disabled="!$provincia" :contexto="$provincia"
-                placeholder="Selecciona una localidad" accion="seleccionarLocalidadOrigen"
+                placeholder="Selecciona una localidad" :diferir="true"
                 busqueda-remota="buscarLocalidadesOrigenLov" accion-alta="registrarLocalidadOrigen" input-id="localidad-recoleccion" />
         </div>
-        <flux:error name="localidad" />
+        @unless($errors->has('localidadOrigenCodigo'))
+            <flux:error name="localidad" x-show="$wire.localidadOrigenCodigo === @js($localidadOrigenCodigo)" />
+        @endunless
         <div class="space-y-2">
             @if($finalidadActividad === 'Consultoría')
                 <p class="text-sm text-text-secondary">La consultoría requiere permisos de recolección y movilización.</p>

@@ -57,7 +57,6 @@ use Modules\GestionPrestamosRecepciones\Application\UseCases\ValidarDocumentacio
 use Modules\GestionPrestamosRecepciones\Application\UseCases\ValidarDocumentacionInicial\ValidarDocumentacionInicialInput;
 use Modules\GestionPrestamosRecepciones\Domain\Entities\MatrizEspecies;
 use Modules\GestionPrestamosRecepciones\Domain\Entities\RegistroEspecimen;
-use Modules\GestionPrestamosRecepciones\Domain\Exceptions\CamposDwCFaltantesException;
 use Modules\GestionPrestamosRecepciones\Domain\Exceptions\CamposObligatoriosVaciosException;
 use Modules\GestionPrestamosRecepciones\Domain\Exceptions\SolicitudDepositoYaProcesada;
 use Modules\GestionPrestamosRecepciones\Domain\Repositories\MatrizEspeciesRepositoryInterface;
@@ -349,6 +348,9 @@ final class RegistroSolicitudDeposito extends Component
 
     public string $archivoMatrizNombre = '';
 
+    #[Locked]
+    public bool $matrizSinCambios = false;
+
     public bool $matrizCargada = false;
 
     #[Locked]
@@ -539,6 +541,8 @@ final class RegistroSolicitudDeposito extends Component
         $this->localidadOrigenCodigo = '';
         $this->localidad = '';
         $this->busquedaLocalidadOrigen = '';
+        $this->resetValidation(['provincia', 'localidad', 'localidadOrigenCodigo']);
+        $this->invalidarProgresoOrigen();
     }
 
     public function seleccionarProvincia(string $provincia): void
@@ -549,10 +553,23 @@ final class RegistroSolicitudDeposito extends Component
             return;
         }
         $this->provincia = $seleccion;
-        $this->localidadOrigenCodigo = '';
-        $this->localidad = '';
-        $this->busquedaLocalidadOrigen = '';
-        $this->invalidarProgresoOrigen();
+        $this->updatedProvincia();
+    }
+
+    // El popup difiere el código hasta la siguiente petición. El nombre siempre procede del catálogo.
+    public function updatingLocalidadOrigenCodigo(string $codigo): void
+    {
+        if ($this->paso !== 2) {
+            return;
+        }
+        if ($codigo === '') {
+            $this->localidad = '';
+            $this->resetValidation(['localidad', 'localidadOrigenCodigo']);
+            $this->invalidarProgresoOrigen();
+
+            return;
+        }
+        $this->seleccionarLocalidadOrigen($codigo);
     }
 
     public function seleccionarLocalidadOrigen(string $codigo): void
@@ -561,12 +578,12 @@ final class RegistroSolicitudDeposito extends Component
         if ($fila === null) {
             throw ValidationException::withMessages(['localidad' => 'Selecciona una localidad activa del catálogo INEC.']);
         }
-        if ($codigo === $this->localidadOrigenCodigo) {
-            return;
+        $this->resetValidation(['localidad', 'localidadOrigenCodigo']);
+        if ($codigo !== $this->localidadOrigenCodigo) {
+            $this->invalidarProgresoOrigen();
         }
         $this->localidad = $fila->nombre;
         $this->localidadOrigenCodigo = $codigo;
-        $this->invalidarProgresoOrigen();
     }
 
     public function registrarLocalidadOrigen(string $nombre): void
@@ -596,7 +613,7 @@ final class RegistroSolicitudDeposito extends Component
         $this->analisisDocumentalCompletado = false;
     }
 
-    /** @return array{opciones: list<array{valor: string, etiqueta: string}>, hayMas: bool} */
+    /** @return array{opciones: list<array{valor: string, nombre: string, etiqueta: string}>, hayMas: bool} */
     public function buscarLocalidadesOrigenLov(string $busqueda = '', int $pagina = 0): array
     {
         // El popup consulta sólo el catálogo de esta provincia, sin guardar ni revalidar el formulario.
@@ -617,7 +634,6 @@ final class RegistroSolicitudDeposito extends Component
         $this->origenRecoleccion = 'Nacional (Ecuador)';
         $this->provincia = $provincia;
         $this->localidadOrigenCodigo = $localidad;
-        $this->localidad = CatalogoLocalidadesEcuador::buscar($provincia, $localidad)?->nombre ?? '';
         $this->finalidadActividad = $finalidad;
         // Consultoría no presenta opciones de situación en el formulario.
         $this->situacionRegulatoria = $situacion === '' && $finalidad === 'Consultoría'
@@ -805,6 +821,11 @@ final class RegistroSolicitudDeposito extends Component
                 ));
 
                 $editable = in_array($model->estado, [EstadoSolicitudDeposito::EnBorrador->value, EstadoSolicitudDeposito::RequiereCorreccion->value], true);
+                try {
+                    $matriz->validarRegistrosUnicos();
+                } catch (\DomainException $error) {
+                    $this->errorMatriz = $error->getMessage();
+                }
                 $this->poblarEstadosRegistros($matriz, actualizar: $editable);
             }
         }
@@ -1382,9 +1403,7 @@ final class RegistroSolicitudDeposito extends Component
 
         if ($this->origenRecoleccion === 'Nacional (Ecuador)') {
             $rules['provincia'] = ['required', 'string', Rule::in(array_column(CatalogoTerritorialEcuador::provincias(), 'nombre'))];
-            $rules['localidad'] = 'required|string|max:'.CatalogoLocalidadesDeposito::MAXIMO_CARACTERES;
-            $rules['localidadOrigenCodigo'] = 'required|string|max:100';
-            $messages['localidad.required'] = 'Selecciona o registra una localidad de la provincia.';
+            $rules['localidadOrigenCodigo'] = 'nullable|string|max:100';
             $messages['provincia.required'] = 'Selecciona la provincia de recolección.';
         }
 
@@ -1393,11 +1412,14 @@ final class RegistroSolicitudDeposito extends Component
         if ($this->finalidadActividad === 'Consultoría' && $this->situacionRegulatoria === 'Sin permisos del MAE') {
             throw ValidationException::withMessages(['situacionRegulatoria' => 'La consultoría requiere permisos de recolección y movilización.']);
         }
-        $localidadInec = CatalogoLocalidadesEcuador::buscar($this->provincia, $this->localidadOrigenCodigo);
-        if ($localidadInec === null) {
-            throw ValidationException::withMessages(['localidad' => 'Selecciona una localidad activa de esta provincia.']);
+        $this->localidad = '';
+        if ($this->localidadOrigenCodigo !== '') {
+            $localidadInec = CatalogoLocalidadesEcuador::buscar($this->provincia, $this->localidadOrigenCodigo);
+            if ($localidadInec === null) {
+                throw ValidationException::withMessages(['localidad' => 'Selecciona una localidad activa de esta provincia.']);
+            }
+            $this->localidad = $localidadInec->nombre;
         }
-        $this->localidad = $localidadInec->nombre;
 
         $output = ($determinar)(new DeterminarDocumentacionRequeridaInput(
             tipoTramite: $this->tipoTramite,
@@ -2620,29 +2642,17 @@ final class RegistroSolicitudDeposito extends Component
             }
         }
 
-        $this->camposDwCPresentes = $campos;
-
-        $this->camposDwCCriticos = $parseado['criticos'];
-        $this->camposDwCRecomendados = $parseado['recomendados'];
-
         $cargar = app(CargarMatrizEspeciesHandler::class);
 
         try {
             $output = ($cargar)(new CargarMatrizEspeciesInput(
                 solicitudId: $this->solicitudId,
                 camposDwCPresentes: array_fill_keys($campos, true),
-                camposCriticos: $this->camposDwCCriticos,
-                camposRecomendados: $this->camposDwCRecomendados,
+                camposCriticos: $parseado['criticos'],
+                camposRecomendados: $parseado['recomendados'],
                 registros: $registros,
+                filasExcel: $parseado['filas'],
             ));
-        } catch (CamposDwCFaltantesException $e) {
-            $this->rechazarMatriz($e->getMessage());
-            $this->camposDwCRecomendadosFaltantes = array_values(array_filter(
-                $this->camposDwCRecomendados,
-                fn (string $campo) => ! in_array($campo, $this->camposDwCPresentes, true)
-            ));
-
-            return;
         } catch (CamposObligatoriosVaciosException $e) {
             // Campos obligatorios (críticos) con celdas vacías: se bloquea la carga
             // y se listan las filas/campos para que el depositante los complete.
@@ -2650,8 +2660,16 @@ final class RegistroSolicitudDeposito extends Component
             $this->camposObligatoriosVacios = $e->violaciones();
 
             return;
+        } catch (\DomainException $e) {
+            $this->rechazarMatriz($e->getMessage());
+
+            return;
         }
 
+        $this->camposDwCPresentes = $campos;
+        $this->camposDwCCriticos = $parseado['criticos'];
+        $this->camposDwCRecomendados = $parseado['recomendados'];
+        $this->matrizSinCambios = $output->sinCambios;
         $this->matrizId = $output->matrizId;
         $this->estadoMatriz = $output->estadoMatriz->value;
         $this->validacionTipograficaAplicada = $output->validacionTipograficaAplicada;
@@ -2670,7 +2688,7 @@ final class RegistroSolicitudDeposito extends Component
         $repo = app(MatrizEspeciesRepositoryInterface::class);
         $matriz = $repo->buscarPorId(MatrizEspeciesId::from($this->matrizId));
 
-        $this->poblarEstadosRegistros($matriz, $registros);
+        $this->poblarEstadosRegistros($matriz, $output->filasPorRegistro);
         $this->persistirEstadoWizard();
     }
 
@@ -2816,9 +2834,7 @@ final class RegistroSolicitudDeposito extends Component
         }
 
         if (collect($this->registrosNativos)->contains(
-            fn (array $registro): bool => $registro['recordNumber'] === $this->registroNativo['recordNumber']
-                && mb_strtolower((string) ($registro['scientificName'] ?? ''))
-                    === mb_strtolower((string) $this->registroNativo['scientificName'])
+            fn (array $registro): bool => EsquemaMatriz::claveRegistro($registro) === EsquemaMatriz::claveRegistro($this->registroNativo)
         )) {
             $this->addError('registroNativo.recordNumber', 'Ese taxón ya fue agregado para el mismo código de campo. Un lote sí puede contener varios taxones distintos.');
 
@@ -2867,21 +2883,14 @@ final class RegistroSolicitudDeposito extends Component
         $this->camposDwCRecomendados = $catalogo->camposRecomendados($this->solicitudId ?? '');
 
         try {
-            $output = DB::transaction(function () use ($campos) {
-                if ($this->matrizId) {
-                    MatrizEspeciesEloquentModel::where('id', $this->matrizId)
-                        ->where('solicitud_id', $this->solicitudId)->delete();
-                }
-
-                return app(CargarMatrizEspeciesHandler::class)(new CargarMatrizEspeciesInput(
-                    solicitudId: $this->solicitudId,
-                    camposDwCPresentes: array_fill_keys($campos, true),
-                    camposCriticos: $this->camposDwCCriticos,
-                    camposRecomendados: $this->camposDwCRecomendados,
-                    registros: $this->registrosNativos,
-                ));
-            });
-        } catch (CamposDwCFaltantesException|CamposObligatoriosVaciosException $e) {
+            $output = app(CargarMatrizEspeciesHandler::class)(new CargarMatrizEspeciesInput(
+                solicitudId: $this->solicitudId,
+                camposDwCPresentes: array_fill_keys($campos, true),
+                camposCriticos: $this->camposDwCCriticos,
+                camposRecomendados: $this->camposDwCRecomendados,
+                registros: $this->registrosNativos,
+            ));
+        } catch (\DomainException $e) {
             $this->errorMatriz = $e->getMessage();
             $this->matrizCargada = true;
 
@@ -2898,16 +2907,16 @@ final class RegistroSolicitudDeposito extends Component
         $this->registrosMatriz = $this->registrosNativos;
 
         $matriz = app(MatrizEspeciesRepositoryInterface::class)->buscarPorId(MatrizEspeciesId::from($this->matrizId));
-        $this->poblarEstadosRegistros($matriz, $this->registrosNativos);
+        $this->poblarEstadosRegistros($matriz);
         $this->persistirEstadoWizard();
     }
 
     /**
      * Pobla $estadosRegistros usando los IDs reales de la entidad MatrizEspecies.
      *
-     * @param  array<int, array<string, mixed>>  $csvRegistros  Filas del CSV (solo en carga inicial, vacío en restauración)
+     * @param  array<string, int>  $filasPorRegistro  Filas del Excel por ID, independientes del orden de la consulta.
      */
-    private function poblarEstadosRegistros(MatrizEspecies $matriz, array $csvRegistros = [], bool $actualizar = true): void
+    private function poblarEstadosRegistros(MatrizEspecies $matriz, array $filasPorRegistro = [], bool $actualizar = true): void
     {
         // Al reemplazar una matriz, los IDs anteriores dejan de pertenecer al formulario.
         $this->estadosRegistros = [];
@@ -2921,12 +2930,10 @@ final class RegistroSolicitudDeposito extends Component
         }
 
         if ($this->tipoTramite === TipoTramite::Donacion->value) {
-            $i = 0;
 
             foreach ($registros as $id => $registro) {
-                $csvRow = $csvRegistros[$i] ?? [];
                 $this->estadosRegistros[$id] = [
-                    'catalogoId' => $csvRow['catalogNumber'] ?? null,
+                    ...$this->detalleRegistroMatriz($registro, $filasPorRegistro[$id] ?? null),
                     'especieIngresada' => $registro->nombreCientifico(),
                     'estado' => 'Validado Técnicamente',
                     'especieSugerida' => null,
@@ -2940,7 +2947,6 @@ final class RegistroSolicitudDeposito extends Component
                         fn (array $n) => ! empty($n['invalido'])
                     )),
                 ];
-                $i++;
             }
             if ($huboActualizacionEntidad) {
                 app(MatrizEspeciesRepositoryInterface::class)->guardar($matriz);
@@ -2975,10 +2981,8 @@ final class RegistroSolicitudDeposito extends Component
             }
         }
 
-        $i = 0;
 
         foreach ($registros as $id => $registro) {
-            $csvRow = $csvRegistros[$i] ?? [];
             $validacion = $resultados[$id] ?? ['estado' => 'no_verificado', 'sugerencia' => null, 'sugerencias' => []];
             $estadoEntidad = $registro->estado();
 
@@ -2986,7 +2990,7 @@ final class RegistroSolicitudDeposito extends Component
             // usar el estado de la entidad en vez de re-consultar GBIF.
             if (! $estadoEntidad->equals(EstadoRegistroEspecimen::Pendiente)) {
                 $this->estadosRegistros[$id] = [
-                    'catalogoId' => $csvRow['catalogNumber'] ?? null,
+                    ...$this->detalleRegistroMatriz($registro, $filasPorRegistro[$id] ?? null),
                     'especieIngresada' => $registro->nombreCientifico(),
                     'estado' => $estadoEntidad->value,
                     'especieSugerida' => null,
@@ -3039,7 +3043,7 @@ final class RegistroSolicitudDeposito extends Component
                 }
 
                 $this->estadosRegistros[$id] = [
-                    'catalogoId' => $csvRow['catalogNumber'] ?? null,
+                    ...$this->detalleRegistroMatriz($registro, $filasPorRegistro[$id] ?? null),
                     'especieIngresada' => $registro->nombreCientifico(),
                     'estado' => $estado,
                     'especieSugerida' => $validacion['sugerencia'],
@@ -3056,7 +3060,6 @@ final class RegistroSolicitudDeposito extends Component
                 ];
             }
 
-            $i++;
         }
 
         // Persistir los flags noCatalogado actualizados en la entidad
@@ -3067,8 +3070,23 @@ final class RegistroSolicitudDeposito extends Component
         }
     }
 
+    private function detalleRegistroMatriz(RegistroEspecimen $registro, ?int $fila): array
+    {
+        $datos = $registro->datosDwC();
+
+        return [
+            'filaExcel' => $fila,
+            'catalogoId' => $datos['recordNumber'] ?? $datos['catalogNumber'] ?? null,
+            'rango' => $datos['taxonRank'] ?? null,
+            'individuos' => $datos['individualCount'] ?? null,
+            'ajustes' => array_column(array_filter($registro->normalizaciones(),
+                static fn (array $cambio): bool => empty($cambio['invalido'])), 'campo'),
+        ];
+    }
+
     private function rechazarMatriz(string $mensaje): void
     {
+        $this->matrizSinCambios = false;
         $this->errorMatriz = $mensaje;
         $this->mostrarToast($mensaje, 'error');
     }
@@ -3091,7 +3109,7 @@ final class RegistroSolicitudDeposito extends Component
             MatrizEspeciesEloquentModel::whereKey($this->matrizId)->where('solicitud_id', $solicitud->id)->delete();
 
             $this->reset([
-                'archivoMatriz', 'archivoMatrizNombre', 'matrizCargada', 'matrizId', 'fuenteMatriz', 'estadoMatriz',
+                'archivoMatriz', 'archivoMatrizNombre', 'matrizCargada', 'matrizSinCambios', 'matrizId', 'fuenteMatriz', 'estadoMatriz',
                 'errorMatriz', 'totalRegistros', 'camposDwCPresentes', 'camposDwCCriticos', 'camposDwCRecomendados',
                 'camposDwCRecomendadosFaltantes', 'camposObligatoriosVacios', 'registrosMatriz', 'estadosRegistros',
                 'registrosNativos', 'registroNativo', 'busquedaTaxon', 'taxonSeleccionado', 'validacionTipograficaAplicada',
@@ -3106,12 +3124,18 @@ final class RegistroSolicitudDeposito extends Component
     {
         $handler = app(AceptarSugerenciaTaxonomicaHandler::class);
 
-        $output = ($handler)(new AceptarSugerenciaTaxonomicaInput(
-            solicitudId: $this->solicitudId,
-            matrizId: $this->matrizId,
-            registroId: $registroId,
-            especieCorregida: $especieCorregida,
-        ));
+        try {
+            $output = ($handler)(new AceptarSugerenciaTaxonomicaInput(
+                solicitudId: $this->solicitudId,
+                matrizId: $this->matrizId,
+                registroId: $registroId,
+                especieCorregida: $especieCorregida,
+            ));
+        } catch (\DomainException $error) {
+            $this->mostrarToast($error->getMessage(), 'error');
+
+            return;
+        }
 
         if (isset($this->estadosRegistros[$registroId])) {
             $this->estadosRegistros[$registroId]['estado'] = $output->estadoRegistro->value;

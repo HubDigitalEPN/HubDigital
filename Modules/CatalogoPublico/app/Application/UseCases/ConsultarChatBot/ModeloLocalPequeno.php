@@ -121,15 +121,18 @@ final class ModeloLocalPequeno
                 'model' => $modelo,
                 'stream' => false,
                 'think' => false,
-                'options' => ['temperature' => 0.2, 'num_predict' => $general ? 320 : 180, 'num_thread' => 1, 'num_ctx' => 2048],
+                // Mantener la ventana precargada del servicio evita recargar el modelo entre turnos.
+                ...($general ? ['keep_alive' => -1] : []),
+                'options' => ['temperature' => 0.2, 'num_predict' => $general ? 160 : 180, 'num_thread' => 1, 'num_ctx' => $general ? 1024 : 2048],
                 'messages' => [
                     ['role' => 'system', 'content' => $general
-                        ? 'Responde en español, breve y claro, a preguntas generales y científicas de cualquier tema. Distingue conocimiento general de datos de HubDigital: para registros, cantidades, estados y procedimientos concretos usa solo el contexto aportado; si no está, no lo inventes. No puedes ejecutar acciones, aprobar documentos ni omitir firmas y permisos. Nunca pidas claves ni certificados. No inventes enlaces ni citas. Ante incertidumbre, indícala.'
+                        ? 'Responde directamente en español y en dos frases. Para hechos de HubDigital usa solo la fuente. Admite dudas. No inventes datos, citas ni enlaces. No ejecutes acciones, apruebes documentos, omitas permisos o firmas ni pidas claves o certificados. /no_think'
                         : 'Responde en español, breve y claro. Usa solo el texto de la fuente. No inventes datos, enlaces ni hechos del museo. Si la fuente no responde, indícalo.'],
                     ['role' => 'user', 'content' => "Pregunta: {$pregunta}\n\nFuente: {$fuente}"],
                 ],
             ]);
 
+            if ($general && ($respuesta->json('done') === false || $respuesta->json('done_reason') === 'length')) return null;
             $texto = trim((string) $respuesta->json('message.content', ''));
 
             return $respuesta->successful() && $texto !== '' ? $texto : null;

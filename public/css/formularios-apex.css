@@ -213,9 +213,11 @@ html body [data-hub-floating-notice].border-error\/50 { background-color: #fff3f
 .hub-wizard-step button.hub-wizard-step__marker { cursor: pointer; }
 .hub-wizard-step button.hub-wizard-step__marker:focus-visible { outline: 2px solid var(--color-accent, #174a9a); outline-offset: 4px; }
 .hub-wizard-step button.hub-wizard-step__marker:disabled { cursor: wait; }
-html body .hub-doc-chat-modal { width: min(42rem, calc(100vw - 2rem)); max-width: min(42rem, calc(100vw - 2rem)); min-width: 0; padding: 0; overflow: hidden; border-radius: 12px; }
+html body .hub-doc-chat-modal { width: min(42rem, calc(100vw - 2rem)); max-width: min(42rem, calc(100vw - 2rem)); min-width: 0; padding: 0; overflow: hidden; border-radius: 12px; transition-property: opacity, display, overlay; }
 .hub-doc-chat { display: flex; flex-direction: column; height: min(38rem, calc(100dvh - 2rem)); color: #202b36; background: #fff; }
-.hub-doc-chat-heading { display: flex; align-items: center; gap: .75rem; padding: 1rem; background: #102d48; color: #fff; }
+.hub-doc-chat-heading { display: flex; align-items: center; gap: .75rem; padding: 1rem; background: #102d48; color: #fff; cursor: grab; touch-action: none; user-select: none; }
+.hub-doc-chat-heading.is-moving { cursor: grabbing; }
+.hub-doc-chat-heading:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 .hub-doc-chat-avatar { display: grid; place-items: center; flex-shrink: 0; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #ffffff20; }
 .hub-doc-chat-heading-text { flex: 1; min-width: 0; }
 html body .hub-doc-chat-heading .hub-doc-chat-title { margin: 0; color: #fff; font-size: 1rem; font-weight: 700; line-height: 1.4; }

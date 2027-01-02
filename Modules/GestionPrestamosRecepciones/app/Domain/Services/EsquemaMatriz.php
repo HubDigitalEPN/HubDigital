@@ -12,6 +12,37 @@ final class EsquemaMatriz
         return mb_strtolower(trim(str_replace("\xEF\xBB\xBF", '', $valor)));
     }
 
+    public static function claveRegistro(array $datos): string
+    {
+        $codigo = self::valorComparable($datos['recordNumber'] ?? '');
+        if ($codigo !== '') {
+            return json_encode([$codigo, self::valorComparable($datos['scientificName'] ?? '')], JSON_THROW_ON_ERROR);
+        }
+
+        return self::huellaDeOrigen($datos);
+    }
+
+    public static function valorComparable(mixed $valor): string
+    {
+        return self::clave(preg_replace('/\s+/u', ' ', (string) $valor));
+    }
+
+    /** Los permisos provienen del expediente, no de la fila aportada por el usuario. */
+    public static function huellaDeOrigen(array $datos): string
+    {
+        unset($datos['researchPermit'], $datos['transportPermit']);
+        $valores = [];
+        foreach ($datos as $campo => $valor) {
+            $valor = self::valorComparable($valor);
+            if ($valor !== '') {
+                $valores[$campo] = $valor;
+            }
+        }
+        ksort($valores);
+
+        return hash('sha256', json_encode($valores, JSON_THROW_ON_ERROR));
+    }
+
     public static function mapa(array $columnas): array
     {
         $mapa = [];

@@ -181,7 +181,8 @@
 
         <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
             <button type="button" wire:click="downloadKnowledge" class="rounded-lg border border-blue-navy px-3 py-2 font-semibold text-blue-navy">Exportar JSON</button>
-            <input type="file" wire:model="importFile" accept=".json,application/json" aria-label="Archivo JSON de conocimiento" class="max-w-full text-sm" />
+            <x-selector-archivo wire:model="importFile" accept=".json,application/json" aria-label="Archivo JSON de conocimiento"
+                titulo="Seleccionar archivo JSON" detalle="Conocimiento del asistente · .json" />
             <button type="button" wire:click="previewImport" class="rounded-lg border border-border px-3 py-2 font-semibold">Previsualizar importación</button>
         </div>
         @error('importFile')<p data-hub-feedback="error" class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror

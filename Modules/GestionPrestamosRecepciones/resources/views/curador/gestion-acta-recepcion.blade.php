@@ -144,13 +144,16 @@
                         <div class="hub-hoja-movil__contenido hub-hoja-accion__campos space-y-3">
                             <flux:field>
                                 <flux:label for="hub-acta-certificado">Certificado electrónico (.p12 o .pfx)</flux:label>
-                                <div class="hub-acta-archivo">
+                                <div class="hub-acta-archivo hub-file-picker">
                                     <input id="hub-acta-certificado" x-ref="certificado" type="file" accept=".p12,.pfx,application/x-pkcs12"
                                         x-on:change="nombreCertificado = $el.files[0]?.name ?? ''"
                                         class="hub-acta-credencial block w-full rounded-lg border border-border bg-white p-2.5 text-sm" />
                                     <span class="hub-acta-archivo__control" aria-hidden="true">
-                                        <flux:icon name="paper-clip" class="size-5 shrink-0" />
-                                        <span x-text="nombreCertificado || 'Elegir archivo'">Elegir archivo</span>
+                                        <flux:icon name="arrow-up-tray" class="hub-file-picker__icon" aria-hidden="true" />
+                                        <span class="hub-file-picker__body">
+                                            <span>Seleccionar certificado</span>
+                                            <span class="hub-file-picker__detail" x-text="nombreCertificado || '.p12 o .pfx'">.p12 o .pfx</span>
+                                        </span>
                                     </span>
                                 </div>
                             </flux:field>

@@ -215,6 +215,39 @@ test('sin crédito la conversación general usa Qwen sin llamar otra vez a OpenA
     Http::assertSent(fn ($r): bool => str_ends_with($r->url(), '/api/chat') && $r['options']['num_thread'] === 1);
 });
 
+test('el asistente documental prioriza OpenAI incluso en preguntas que el portal dirige a Qwen', function (): void {
+    config(['chatbot.use_local_model' => true]);
+    $this->presupuestoIA->inicializar('org-prueba', 'proj-prueba', 63_000_000, time() + 3600);
+    Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+        ->push(['status' => 'completed', 'usage' => ['input_tokens' => 100, 'output_tokens' => 20],
+            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['texto' => 'La gravedad es una interacción fundamental.'])]]]]])
+        ->push(respuestaIA('movilizacion'))]);
+    $asistente = app(\Modules\GestionPrestamosRecepciones\Infrastructure\Services\AsistenteDocumentalDepositos::class);
+    expect(AgenteHibrido::prefiereOpenAI('Explica la gravedad'))->toBeFalse()
+        ->and($asistente->responder('Explica la gravedad', []))->toContain('gravedad')
+        ->and($asistente->responder('que debe tener el permiso', ['Copia de la autorización de recolección (MAE)', 'Copia del permiso de movilización']))
+        ->toContain('códigos de las muestras')->not->toContain('grupos biológicos');
+    Http::assertSentCount(2);
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), '11434'));
+});
+
+test('en el asistente documental Qwen respalda una caída de OpenAI y descarta salidas incompletas', function (string $fin): void {
+    config(['chatbot.use_local_model' => true, 'chatbot.model' => 'qwen3:4b', 'chatbot.max_model_bytes' => 3_000_000_000]);
+    $this->presupuestoIA->inicializar('org-prueba', 'proj-prueba', 63_000_000, time() + 3600);
+    Http::fake([
+        'https://api.openai.com/v1/responses' => Http::response([], 503),
+        '*/api/tags' => Http::response(['models' => [['name' => 'qwen3:4b', 'size' => 2_497_280_480]]]),
+        '*/api/chat' => Http::response(['done' => true, 'done_reason' => $fin, 'message' => ['content' => 'Respuesta local']]),
+    ]);
+    $asistente = app(\Modules\GestionPrestamosRecepciones\Infrastructure\Services\AsistenteDocumentalDepositos::class);
+    $respuesta = $asistente->responder('Explica la gravedad', []);
+    expect($respuesta)->toContain($fin === 'stop' ? 'Respuesta local' : 'No figuran archivos');
+    Http::assertSentCount(3);
+    expect(Http::recorded()->first()[0]->url())->toBe('https://api.openai.com/v1/responses');
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/api/chat') && ! $r['think']
+        && $r['options']['num_ctx'] === 1024 && $r['options']['num_thread'] === 1);
+})->with(['stop', 'length']);
+
 test('el reparto de conversación reserva el veinte por ciento a Qwen sin duplicar inferencias', function (): void {
     config(['chatbot.use_local_model' => true, 'chatbot.model' => 'qwen3:0.6b', 'chatbot.max_model_bytes' => 1_000_000_000]);
     $this->presupuestoIA->inicializar('org-prueba', 'proj-prueba', 63_000_000, time() + 3600);

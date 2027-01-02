@@ -16,7 +16,7 @@
 
 <div
     @if($soloEdicionDeTextos)
-    class="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:gap-3 sm:text-left rounded-lg border-2 border-dashed border-science-blue/60 bg-science-blue/5 p-3"
+    class="hub-file-picker"
     @else
     {{ $attributes->except('class')->merge(['role' => 'button', 'tabindex' => '0', 'aria-label' => 'Cargar documento: '.$nombre]) }}
     wire:ignore.self
@@ -79,18 +79,17 @@
     x-on:dragover.prevent="if (!cargado) arrastrando = true"
     x-on:dragleave.prevent="arrastrando = false"
     x-on:drop.prevent="soltar($event)"
-    class="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:gap-3 sm:text-left rounded-lg border-2 p-3 transition-all {{ $attributes->get('class') }}"
-    x-bind:class="cargado
-        ? (archivoEstado === 'valido' && firmaValidada && !rechazo ? (contenidoPorRevisar ? 'border-warning/40 bg-warning/5 cursor-default' : 'border-success/40 bg-success/5 cursor-default') : 'border-error/60 bg-error/5 cursor-default')
-        : errorSubida
-            ? 'border-error/60 bg-error/5 border-dashed cursor-pointer'
-        : arrastrando
-            ? '!border-science-blue !bg-science-blue/10 border-dashed cursor-pointer group'
-            : 'border-dashed cursor-pointer group border-science-blue/60 bg-science-blue/5 hover:border-science-blue hover:bg-science-blue/10'"
+    class="hub-file-picker {{ $attributes->get('class') }}"
+    x-bind:class="{
+        'is-dragging': arrastrando && !cargado,
+        'has-error': errorSubida || (cargado && (archivoEstado !== 'valido' || !firmaValidada || rechazo)),
+        'has-file': cargado && archivoEstado === 'valido' && firmaValidada && !rechazo,
+        'has-warning': contenidoPorRevisar
+    }"
     @endif
 >
     {{-- Icono --}}
-    <div class="shrink-0 size-11 rounded-lg border border-border bg-surface flex items-center justify-center shadow-sm">
+    <div class="hub-file-picker__icon">
         @if($soloEdicionDeTextos)
         <flux:icon name="arrow-up-tray" class="size-5 text-text-secondary" />
         @else
@@ -179,8 +178,8 @@
                 @endif
             @endif
 
-            <span x-show="!cargado && !subiendo && !nombreArchivo" class="text-xs text-text-secondary">
-                Solo PDF · Hasta 10 MB · Haz clic o arrastra aquí
+            <span x-show="!cargado && !subiendo && !nombreArchivo" class="hub-file-picker__detail">
+                Seleccionar archivo o arrastrarlo aquí · PDF · Hasta 10 MB
             </span>
         </div>
 

@@ -35,7 +35,7 @@ test('las vistas conservan estados documentales y el ingreso descargable con QR 
     $recepcion = file_get_contents($raiz.'/Modules/GestionPrestamosRecepciones/resources/views/curador/recepcion-fisica-lote.blade.php');
 
     expect($documentos)
-        ->toContain('Sin archivos requeridos', 'Analizando documentos…', 'Ver mis depósitos')
+        ->toContain('Sin archivos requeridos', 'Extrayendo información de los archivos...', 'Ver mis depósitos')
         ->not->toContain("WizardCopy::text('documentos.intro_sin_archivos')", 'Cargando documentos requeridos');
 
     expect((require $raiz.'/config/wizard-copy.php')['documentos']['intro_sin_archivos'])

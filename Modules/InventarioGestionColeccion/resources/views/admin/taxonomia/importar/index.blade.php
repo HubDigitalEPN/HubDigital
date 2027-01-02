@@ -76,27 +76,28 @@
             x-on:livewire-upload-finish="subiendo = false; progreso = 100"
             x-on:livewire-upload-error="subiendo = false; progreso = 0; errorSubida = true"
             x-on:import-limpiado.window="nombre = null; progreso = 0; errorSubida = false; $refs.fileInput.value = ''"
+            role="button" tabindex="0" aria-label="Seleccionar matriz del catálogo"
             x-on:click="$refs.fileInput.click()"
+            x-on:keydown.enter.self.prevent="$refs.fileInput.click()"
+            x-on:keydown.space.self.prevent="$refs.fileInput.click()"
             x-on:dragover.prevent="arrastrando = true"
             x-on:dragleave.prevent="arrastrando = false"
             x-on:drop.prevent="soltar($event)"
-            class="flex flex-col items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center transition-all cursor-pointer group"
-            x-bind:class="arrastrando
-                ? '!border-science-blue !bg-science-blue/10'
-                : (nombre ? 'border-success/40 bg-success/5' : 'border-border bg-bg-main hover:border-science-blue hover:bg-science-blue/5')"
+            class="hub-file-picker flex-wrap"
+            x-bind:class="{ 'is-dragging': arrastrando, 'has-error': errorSubida, 'has-file': nombre && !errorSubida }"
         >
-            <div class="size-12 rounded-lg border border-border bg-surface flex items-center justify-center shadow-sm">
+            <div class="hub-file-picker__icon">
                 <flux:icon x-show="nombre" x-cloak name="document-check" class="size-6 text-success" />
                 <flux:icon x-show="!nombre" name="arrow-up-tray" class="size-6 text-text-secondary group-hover:text-science-blue transition-colors" />
             </div>
 
-            <div class="min-w-0">
-                <p x-show="!nombre" class="text-sm font-semibold text-text-primary">Haz clic o arrastra el archivo aquí</p>
+            <div class="hub-file-picker__body flex-1">
+                <p x-show="!nombre" class="text-sm font-semibold text-text-primary">Seleccionar archivo o arrastrarlo aquí</p>
                 <div x-show="nombre" x-cloak class="flex items-center justify-center gap-1.5">
                     <flux:icon name="document-text" class="size-4 text-text-secondary shrink-0" />
                     <span x-text="nombre" class="text-sm font-medium text-text-primary truncate max-w-xs"></span>
                 </div>
-                <p class="text-xs text-text-secondary mt-1">Formatos: .xlsx, .xls, .csv · Máx. 50 MB</p>
+                <p class="hub-file-picker__detail">Formatos: .xlsx, .xls, .csv · Máx. 50 MB</p>
             </div>
 
             {{-- Barra de progreso --}}

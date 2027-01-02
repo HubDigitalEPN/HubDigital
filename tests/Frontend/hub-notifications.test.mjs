@@ -76,10 +76,10 @@ test('los errores se anuncian sin interpretar HTML ni mover el foco del formular
     assert.equal(ui.document.getElementById('hub-in-app-toast-tray').open, true);
 });
 
-test('un aviso cierra a los cuatro segundos y también admite cierre manual', () => {
+test('un aviso cierra a los cinco segundos y también admite cierre manual', () => {
     const ui = browser();
     ui.showNotification({ message: 'Configuración guardada.', variant: 'success' });
-    ui.advance(3999); assert.equal(ui.notices().length, 1);
+    ui.advance(4999); assert.equal(ui.notices().length, 1);
     ui.advance(1); assert.equal(ui.notices().length, 0);
     const notice = ui.showNotification({ message: 'Segundo aviso' });
     assert.equal(notice.children[1].attributes['aria-label'], 'Cerrar notificación');
@@ -94,14 +94,17 @@ test('el foco permite leer y ejecutar la acción antes de reanudar el cierre', (
     notice.emit('focusin'); ui.advance(5000);
     assert.equal(ui.notices().length, 1);
     notice.children[0].children[2].emit('click'); assert.equal(opened, true);
-    notice.emit('focusout'); ui.advance(4000);
+    notice.emit('focusout'); ui.advance(4999);
+    assert.equal(ui.notices().length, 1);
+    ui.advance(1);
     assert.equal(ui.notices().length, 0);
 });
 
-test('un aviso extenso permanece disponible durante el tiempo de lectura', () => {
+test('una advertencia extensa se cierra a los cinco segundos aunque el puntero esté encima', () => {
     const ui = browser();
-    ui.showNotification({ message: Array.from({length: 20}, () => 'palabra').join(' '), variant: 'warning' });
-    ui.advance(6999); assert.equal(ui.notices().length, 1);
+    const aviso = ui.showNotification({ message: Array.from({length: 20}, () => 'palabra').join(' '), variant: 'warning' });
+    ui.advance(1000); aviso.emit('mouseenter');
+    ui.advance(3999); assert.equal(ui.notices().length, 1);
     ui.advance(1); assert.equal(ui.notices().length, 0);
 });
 
@@ -144,7 +147,7 @@ test('la captura conserva errores persistentes junto al campo sin cambiar los av
     assert.equal(outside.hidden, true);
     assert.equal(ui.notices().length, 1);
     assert.match(ui.notices()[0].textContent, /Error de otro formulario/);
-    ui.advance(4000);
+    ui.advance(5000);
     assert.equal(ui.notices().length, 0);
     assert.equal(inline.getClientRects().length, 1);
     inline.textContent = ''; ui.mutate();

@@ -75,7 +75,7 @@ final class EnviarSolicitudDepositoHandler
                     $solicitud->provinciaOrigen(), $solicitud->finalidadActividad(),
                 );
                 if ($solicitud->origenRecoleccion() === 'Nacional (Ecuador)'
-                    && (! filled($solicitud->localidadOrigenCodigo()) || ! filled($solicitud->localidad()))) {
+                    && filled($solicitud->localidadOrigenCodigo()) !== filled($solicitud->localidad())) {
                     throw new \DomainException('Selecciona la localidad de recolección del catálogo INEC.');
                 }
                 foreach (['N.º Individuos', 'N.º Morfoespecies', 'N.º Lotes'] as $campo) {
@@ -89,6 +89,7 @@ final class EnviarSolicitudDepositoHandler
             if ($matriz === null) {
                 throw MatrizEspeciesRequeridaException::paraFinalizar();
             }
+            $matriz->validarRegistrosUnicos();
             if (! $matriz->estaCompletaParaEnvio()) {
                 throw MatrizEspeciesRequeridaException::incompletaParaFinalizar();
             }
